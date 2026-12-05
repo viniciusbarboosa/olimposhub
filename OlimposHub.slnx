@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".gitignore" />
+    <File Path="docker-compose.yml" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/OlimposHub.Api/OlimposHub.Api.csproj" Id="aafaa3be-81e9-4884-9176-7ee4ad3abd21" />
+    <Project Path="src/OlimposHub.Application/OlimposHub.Application.csproj" />
+    <Project Path="src/OlimposHub.Domain/OlimposHub.Domain.csproj" />
+    <Project Path="src/OlimposHub.Infrastructure/OlimposHub.Infrastructure.csproj" />
+    <Project Path="src/OlimposHub.Web/OlimposHub.Web.csproj" Id="16793087-8878-4727-9083-66654a724578" />
+  </Folder>
+</Solution>
