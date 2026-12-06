@@ -45,12 +45,17 @@ else
 
     @switch (tab)
     {
+        case "visao" when stats.Total == 0:
+            <WaitingForData Days="stats.Days" OnAction="ShowIntegration" />
+            break;
+
         case "visao":
             <div class="mb-6 grid grid-cols-2 gap-4 md:gap-6 xl:grid-cols-4">
                 <StatTile Label="Execuções" Value="@Format.Number(stats.Total)" Hint="@($"{stats.Running} em andamento")" />
-                <StatTile Label="Taxa de sucesso" Value="@Format.Percent(stats.SuccessRate)" Hint="@($"{Format.Number(stats.Succeeded)} de {Format.Number(stats.Finished)} finalizadas")" />
+                <StatTile Label="Taxa de sucesso" Value="@(stats.Finished == 0 ? "Aguardando" : Format.Percent(stats.SuccessRate))"
+                          Hint="@(stats.Finished == 0 ? "Nenhuma execução terminou ainda" : $"{Format.Number(stats.Succeeded)} de {Format.Number(stats.Finished)} finalizadas")" />
                 <StatTile Label="Falhas" Value="@Format.Number(stats.Failed)" Hint="@($"nos últimos {stats.Days} dias")" />
-                <StatTile Label="Duração média" Value="@Format.Duration(stats.AvgDurationMs)" Hint="@($"95% terminam em até {Format.Duration(stats.P95DurationMs)}")" />
+                <StatTile Label="Duração média" Value="@(stats.AvgDurationMs is null ? "Aguardando" : Format.Duration(stats.AvgDurationMs))" Hint="@Painel.DurationHint(stats)" />
             </div>
             <div class="mb-6 grid gap-6 xl:grid-cols-2">
                 <section class="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
@@ -159,6 +164,9 @@ else
 @code {
     [Parameter] public Guid Id { get; set; }
 
+    /// <summary>Aba inicial pela URL (ex.: /projetos/{id}?aba=integracao).</summary>
+    [SupplyParameterFromQuery(Name = "aba")] public string? Aba { get; set; }
+
     [CascadingParameter]
     private Task<AuthenticationState> AuthenticationState { get; set; } = default!;
 
@@ -182,6 +190,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        if (Aba is "visao" or "execucoes" or "integracao" or "config") tab = Aba;
         userId = (await AuthenticationState).User.GetUserId();
         project = await Projects.GetAsync(userId, Id);
         if (project is null)
@@ -201,6 +210,8 @@ else
         recent = await Analytics.GetRecentExecutionsAsync(userId, Id, statusFilter, 50);
         loading = false;
     }
+
+    private void ShowIntegration() => tab = "integracao";
 
     private async Task ChangeDaysAsync(int value)
     {

@@ -2,6 +2,7 @@
   <Folder Name="/Solution Items/">
     <File Path=".gitignore" />
     <File Path="docker-compose.yml" />
+    <File Path="enviar.ps1" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/OlimposHub.Api/OlimposHub.Api.csproj" Id="aafaa3be-81e9-4884-9176-7ee4ad3abd21" />

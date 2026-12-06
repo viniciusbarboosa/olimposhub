@@ -1,0 +1,26 @@
+@* Estado vazio: o projeto existe, mas nenhuma execução chegou no período. Nada de números ou gráficos vazios. *@
+<div class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-12 text-center dark:border-gray-700 dark:bg-white/3 @Class">
+    <div class="mb-5 flex size-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-500 dark:bg-brand-500/15 dark:text-brand-400">
+        <svg class="size-7" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    </div>
+    <h2 class="mb-2 text-xl font-semibold text-gray-800 dark:text-white/90">Ainda não há nada para analisar</h2>
+    <p class="mb-6 max-w-md text-sm text-gray-500 dark:text-gray-400">
+        Nenhuma execução chegou nos últimos @Days @(Days == 1 ? "dia" : "dias"). Assim que seu job chamar os endpoints,
+        os números e gráficos aparecem aqui.
+    </p>
+    @if (OnAction.HasDelegate)
+    {
+        <button type="button" @onclick="OnAction" class="rounded-lg bg-brand-500 px-5 py-3 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600">Ver como integrar</button>
+    }
+    else if (ActionHref is not null)
+    {
+        <a href="@ActionHref" class="rounded-lg bg-brand-500 px-5 py-3 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600">Ver como integrar</a>
+    }
+</div>
+
+@code {
+    [Parameter] public int Days { get; set; } = 7;
+    [Parameter] public string? ActionHref { get; set; }
+    [Parameter] public EventCallback OnAction { get; set; }
+    [Parameter] public string? Class { get; set; }
+}

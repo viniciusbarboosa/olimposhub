@@ -39,13 +39,23 @@ else if (projectCount == 0)
         <PlanUsageCard Usage="usage" />
     </div>
 }
+else if (stats.Total == 0)
+{
+    @* Tem projeto, mas nenhuma execução chegou ainda: nada para analisar *@
+    <div class="grid gap-6 xl:grid-cols-3">
+        <WaitingForData Class="xl:col-span-2" Days="stats.Days"
+                        ActionHref="@(firstProjectId is null ? "/projetos" : $"/projetos/{firstProjectId}?aba=integracao")" />
+        <PlanUsageCard Usage="usage" />
+    </div>
+}
 else
 {
     <div class="mb-6 grid grid-cols-2 gap-4 md:gap-6 xl:grid-cols-4">
         <StatTile Label="Execuções" Value="@Format.Number(stats.Total)" Hint="@($"{stats.Running} em andamento agora")" />
-        <StatTile Label="Taxa de sucesso" Value="@Format.Percent(stats.SuccessRate)" Hint="@($"{Format.Number(stats.Succeeded)} de {Format.Number(stats.Finished)} finalizadas")" />
+        <StatTile Label="Taxa de sucesso" Value="@(stats.Finished == 0 ? "Aguardando" : Format.Percent(stats.SuccessRate))"
+                  Hint="@(stats.Finished == 0 ? "Nenhuma execução terminou ainda" : $"{Format.Number(stats.Succeeded)} de {Format.Number(stats.Finished)} finalizadas")" />
         <StatTile Label="Falhas" Value="@Format.Number(stats.Failed)" Hint="@(stats.Failed == 0 ? "Nenhuma falha no período" : "Veja as últimas abaixo")" />
-        <StatTile Label="Duração média" Value="@Format.Duration(stats.AvgDurationMs)" Hint="@($"95% terminam em até {Format.Duration(stats.P95DurationMs)}")" />
+        <StatTile Label="Duração média" Value="@(stats.AvgDurationMs is null ? "Aguardando" : Format.Duration(stats.AvgDurationMs))" Hint="@DurationHint(stats)" />
     </div>
 
     <div class="mb-6 grid gap-6 xl:grid-cols-3">
@@ -81,6 +91,7 @@ else
     private ExecutionStatsDto? stats;
     private PlanUsageDto? usage;
     private IReadOnlyList<ExecutionDto> failures = [];
+    private Guid? firstProjectId;
     private bool loading;
 
     protected override async Task OnInitializedAsync()
@@ -97,7 +108,13 @@ else
         usage = await Plans.GetUsageAsync(userId);
         projectCount = usage.Projects;
         stats = await Analytics.GetStatsAsync(userId, null, usage.RetentionDays);
+        if (stats.Total == 0 && projectCount > 0)
+            firstProjectId = (await Projects.ListAsync(userId)).FirstOrDefault()?.Id;
         failures = await Analytics.GetRecentExecutionsAsync(userId, null, ExecutionStatus.Failed, 6);
         loading = false;
     }
+
+    internal static string DurationHint(ExecutionStatsDto s) => s.P95DurationMs is null
+        ? "Precisa de execuções com início (started) e fim"
+        : $"95% terminam em até {Format.Duration(s.P95DurationMs)}";
 }
