@@ -14,10 +14,39 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="AspNet.Security.OAuth.GitHub" Version="10.1.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.15">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
   </ItemGroup>
+
+  <!--
+    Tailwind CSS: gera wwwroot/css/app.css a partir de Styles/app.css antes de cada build.
+    Precisa do Node.js instalado. Só roda de novo quando um .razor/.css/.js mudou.
+    Para pular (ex.: build sem Node): dotnet build -p:SkipTailwind=true
+  -->
+  <ItemGroup>
+    <TailwindInput Include="Styles/**/*.css;Components/**/*.razor;wwwroot/js/**/*.js;package.json" />
+    <Content Remove="node_modules/**;package.json;package-lock.json" />
+    <None Remove="node_modules/**" />
+  </ItemGroup>
+
+  <Target Name="TailwindBuild" BeforeTargets="BeforeBuild" Condition="'$(SkipTailwind)' != 'true'"
+          Inputs="@(TailwindInput)" Outputs="wwwroot/css/app.css">
+    <Exec Command="npm ci" Condition="!Exists('node_modules')" />
+    <Exec Command="npm run css:build" />
+  </Target>
+
+  <!-- No 1º build o CSS ainda não existia quando o projeto foi lido: garante que ele entre (uma vez só) nos arquivos estáticos.
+       Fica num target separado e sem Inputs/Outputs para sempre rodar por inteiro. -->
+  <Target Name="TailwindIncludeOutput" AfterTargets="TailwindBuild" BeforeTargets="BeforeBuild" Condition="'$(SkipTailwind)' != 'true'">
+    <PropertyGroup>
+      <_TailwindOutput>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', 'wwwroot', 'css', 'app.css'))</_TailwindOutput>
+    </PropertyGroup>
+    <ItemGroup Condition="'@(Content->WithMetadataValue('FullPath', '$(_TailwindOutput)'))' == ''">
+      <Content Include="$(_TailwindOutput)" />
+    </ItemGroup>
+  </Target>
 
 </Project>

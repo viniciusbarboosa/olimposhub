@@ -1,6 +1,35 @@
-@OlimposHub.Api_HostAddress = http://localhost:5043
+# Teste os endpoints do Argos pelo Visual Studio (botão "Send request").
+# Cole a chave do projeto (mostrada uma única vez ao criar o projeto no painel).
+@base = http://localhost:5043
+@key = argos_COLE_A_CHAVE_AQUI
 
-GET {{OlimposHub.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+### 1. Em andamento (devolve executionId)
+POST {{base}}/api/v1/argos/executions/started
+X-Argos-Key: {{key}}
+Content-Type: application/json
 
-###
+{ "job": "backup-diario" }
+
+### 2a. Concluído (troque o id pelo executionId recebido)
+POST {{base}}/api/v1/argos/executions/00000000-0000-0000-0000-000000000000/succeeded
+X-Argos-Key: {{key}}
+Content-Type: application/json
+
+{ "arquivos": 128 }
+
+### 2b. Deu erro
+POST {{base}}/api/v1/argos/executions/00000000-0000-0000-0000-000000000000/failed
+X-Argos-Key: {{key}}
+Content-Type: application/json
+
+{ "erro": "timeout ao conectar no banco" }
+
+### Resultado direto, sem "started"
+POST {{base}}/api/v1/argos/executions/failed
+X-Argos-Key: {{key}}
+Content-Type: application/json
+
+{ "erro": "falhou antes de começar" }
+
+### Saúde
+GET {{base}}/api/health

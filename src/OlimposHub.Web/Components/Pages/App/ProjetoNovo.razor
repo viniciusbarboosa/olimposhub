@@ -1,0 +1,133 @@
+@page "/projetos/novo"
+@inject IProjectService Projects
+@inject IPlanService Plans
+@inject ArgosOptions ArgosOptions
+
+<PageTitle>Novo projeto | OlimposHub</PageTitle>
+
+@if (created is not null)
+{
+    @* Sucesso: mostra a chave UMA vez + os 3 endpoints *@
+    <PageHeader Title="@created.Project.Name" Subtitle="Projeto criado! Configure seu job com os dados abaixo." ParentText="Projetos" ParentHref="/projetos" />
+
+    <div class="mb-6 rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
+        <h2 class="mb-1 text-lg font-semibold text-gray-800 dark:text-white/90">Sua chave de API</h2>
+        <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
+            ⚠ Copie e guarde agora: por segurança ela <b>não será mostrada de novo</b> (guardamos só um hash). Se perder, gere outra na página do projeto.
+        </p>
+        <div class="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-900">
+            <code class="min-w-0 flex-1 break-all text-sm text-gray-800 dark:text-gray-200">@created.PlainApiKey</code>
+            <CopyButton Text="@created.PlainApiKey" Label="Copiar chave" />
+        </div>
+    </div>
+
+    <section class="mb-6 rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
+        <h2 class="mb-4 text-lg font-semibold text-gray-800 dark:text-white/90">Endpoints</h2>
+        <EndpointsGuide BaseUrl="@ArgosOptions.PublicApiUrl" ApiKey="@created.PlainApiKey" IsFullKey />
+    </section>
+
+    <a href="/projetos/@created.Project.Id" class="inline-flex rounded-lg bg-brand-500 px-5 py-3 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600">Ir para o projeto</a>
+}
+else
+{
+    <PageHeader Title="Novo projeto" Subtitle="Cada projeto representa um job, script ou processo que você quer acompanhar." ParentText="Projetos" ParentHref="/projetos" />
+
+    @if (usage is { CanCreateProject: false })
+    {
+        <div class="max-w-2xl rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">
+            <h2 class="mb-2 text-lg font-semibold text-gray-800 dark:text-white/90">⚠ Limite de projetos atingido</h2>
+            <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
+                O plano @usage.PlanName permite @usage.MaxProjects projetos. Apague um projeto que não usa mais ou aguarde o plano Pro (em breve).
+            </p>
+            <a href="/projetos" class="text-sm font-medium text-brand-500 hover:text-brand-600">Ver meus projetos</a>
+        </div>
+    }
+    else
+    {
+        <EditForm Model="form" OnValidSubmit="CreateAsync" FormName="novo-projeto" class="max-w-2xl rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
+            <DataAnnotationsValidator />
+
+            <div class="mb-5">
+                <label for="name" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">Nome <span class="text-gray-400">*</span></label>
+                <InputText id="name" @bind-Value="form.Name" maxlength="80" placeholder="Ex.: Backup diário do banco"
+                           class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" />
+                <ValidationMessage For="() => form.Name" class="mt-1.5 text-xs text-status-failed" />
+            </div>
+
+            <div class="mb-5">
+                <label for="description" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">Descrição</label>
+                <InputTextArea id="description" @bind-Value="form.Description" rows="3" maxlength="300" placeholder="O que esse processo faz? (opcional)"
+                               class="w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" />
+                <ValidationMessage For="() => form.Description" class="mt-1.5 text-xs text-status-failed" />
+            </div>
+
+            <label class="mb-6 flex cursor-pointer items-start gap-3 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+                <InputCheckbox @bind-Value="form.NotifyOnFailure" class="mt-0.5 size-4 accent-brand-500" />
+                <span>
+                    <span class="block text-sm font-medium text-gray-800 dark:text-white/90">Notificar por e-mail quando der erro</span>
+                    <span class="block text-xs text-gray-500 dark:text-gray-400">O envio de e-mails chega em breve; a preferência já fica salva.</span>
+                </span>
+            </label>
+
+            @if (error is not null)
+            {
+                <p class="mb-4 rounded-lg bg-gray-100 p-3 text-sm text-gray-700 dark:bg-white/5 dark:text-gray-300">⚠ @error</p>
+            }
+
+            <div class="flex items-center gap-3">
+                <button type="submit" disabled="@saving" class="rounded-lg bg-brand-500 px-5 py-3 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600 disabled:opacity-60">
+                    @(saving ? "Criando…" : "Criar projeto")
+                </button>
+                <a href="/projetos" class="px-3 py-3 text-sm font-medium text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200">Cancelar</a>
+            </div>
+        </EditForm>
+    }
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthenticationState { get; set; } = default!;
+
+    private readonly NewProjectForm form = new();
+    private Guid userId;
+    private PlanUsageDto? usage;
+    private ProjectWithKeyDto? created;
+    private string? error;
+    private bool saving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        userId = (await AuthenticationState).User.GetUserId();
+        usage = await Plans.GetUsageAsync(userId);
+    }
+
+    private async Task CreateAsync()
+    {
+        saving = true;
+        error = null;
+        try
+        {
+            created = await Projects.CreateAsync(userId, new CreateProjectRequest(form.Name.Trim(), form.Description, form.NotifyOnFailure));
+        }
+        catch (Exception ex) when (ex is PlanLimitExceededException or ArgumentException)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private sealed class NewProjectForm
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Dê um nome ao projeto.")]
+        [System.ComponentModel.DataAnnotations.StringLength(80, ErrorMessage = "Máximo de 80 caracteres.")]
+        public string Name { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.StringLength(300, ErrorMessage = "Máximo de 300 caracteres.")]
+        public string? Description { get; set; }
+
+        public bool NotifyOnFailure { get; set; } = true;
+    }
+}

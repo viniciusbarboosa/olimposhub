@@ -1,0 +1,103 @@
+@page "/painel"
+@* Visão geral de todos os projetos do usuário. Exige login e usa o MainLayout (Pages/App/_Imports.razor). *@
+@inject IProjectService Projects
+@inject IArgosAnalyticsService Analytics
+@inject IPlanService Plans
+
+<PageTitle>Painel | OlimposHub</PageTitle>
+
+<PageHeader Title="Painel" Subtitle="@($"Olá, {firstName}! Resumo dos últimos {stats?.Days ?? 7} dias de todos os seus projetos.")">
+    <Actions>
+        <button type="button" @onclick="LoadAsync" disabled="@loading"
+                class="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-theme-xs transition hover:bg-gray-50 disabled:opacity-60 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-white/5">
+            <svg class="size-4 @(loading ? "animate-spin" : "")" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6M16.5 3.5v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            Atualizar
+        </button>
+        <a href="/projetos/novo" class="rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600">Novo projeto</a>
+    </Actions>
+</PageHeader>
+
+@if (stats is null || usage is null)
+{
+    <p class="py-20 text-center text-sm text-gray-400">Carregando…</p>
+}
+else if (projectCount == 0)
+{
+    @* Primeiro acesso: guia para criar o primeiro projeto *@
+    <div class="grid gap-6 xl:grid-cols-3">
+        <div class="rounded-2xl border border-gray-200 bg-white p-8 text-center xl:col-span-2 dark:border-gray-800 dark:bg-white/3">
+            <div class="mx-auto mb-5 flex size-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-500 dark:bg-brand-500/15 dark:text-brand-400">
+                <svg class="size-7" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.75 12S6 5.75 12 5.75 21.25 12 21.25 12 18 18.25 12 18.25 2.75 12 2.75 12Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.5" /></svg>
+            </div>
+            <h2 class="mb-2 text-xl font-semibold text-gray-800 dark:text-white/90">Crie seu primeiro projeto</h2>
+            <p class="mx-auto mb-6 max-w-md text-sm text-gray-500 dark:text-gray-400">
+                Cada projeto ganha uma chave e três endpoints: <b>em andamento</b>, <b>concluído</b> e <b>deu erro</b>.
+                Chame-os do seu job e os gráficos aparecem aqui.
+            </p>
+            <a href="/projetos/novo" class="inline-flex rounded-lg bg-brand-500 px-5 py-3 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600">Criar projeto</a>
+        </div>
+        <PlanUsageCard Usage="usage" />
+    </div>
+}
+else
+{
+    <div class="mb-6 grid grid-cols-2 gap-4 md:gap-6 xl:grid-cols-4">
+        <StatTile Label="Execuções" Value="@Format.Number(stats.Total)" Hint="@($"{stats.Running} em andamento agora")" />
+        <StatTile Label="Taxa de sucesso" Value="@Format.Percent(stats.SuccessRate)" Hint="@($"{Format.Number(stats.Succeeded)} de {Format.Number(stats.Finished)} finalizadas")" />
+        <StatTile Label="Falhas" Value="@Format.Number(stats.Failed)" Hint="@(stats.Failed == 0 ? "Nenhuma falha no período" : "Veja as últimas abaixo")" />
+        <StatTile Label="Duração média" Value="@Format.Duration(stats.AvgDurationMs)" Hint="@($"95% terminam em até {Format.Duration(stats.P95DurationMs)}")" />
+    </div>
+
+    <div class="mb-6 grid gap-6 xl:grid-cols-3">
+        <section class="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 xl:col-span-2 dark:border-gray-800 dark:bg-white/3">
+            <h2 class="mb-1 text-lg font-semibold text-gray-800 dark:text-white/90">Execuções por dia</h2>
+            <p class="mb-5 text-sm text-gray-500 dark:text-gray-400">Todos os projetos, por status</p>
+            <StatusBarChart Data="stats.Daily" />
+        </section>
+        <PlanUsageCard Usage="usage" />
+    </div>
+
+    <div class="grid gap-6 xl:grid-cols-2">
+        <section class="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
+            <h2 class="mb-1 text-lg font-semibold text-gray-800 dark:text-white/90">Duração média por dia</h2>
+            <p class="mb-5 text-sm text-gray-500 dark:text-gray-400">Execuções finalizadas que passaram pelo "started"</p>
+            <DurationLineChart Data="stats.Daily" />
+        </section>
+        <section class="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
+            <h2 class="mb-1 text-lg font-semibold text-gray-800 dark:text-white/90">Últimas falhas</h2>
+            <p class="mb-3 text-sm text-gray-500 dark:text-gray-400">Clique para ver o que foi enviado</p>
+            <ExecutionsTable Items="failures" ShowProject EmptyText="Nenhuma falha no período. 🎉" />
+        </section>
+    </div>
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthenticationState { get; set; } = default!;
+
+    private Guid userId;
+    private string firstName = "";
+    private int projectCount;
+    private ExecutionStatsDto? stats;
+    private PlanUsageDto? usage;
+    private IReadOnlyList<ExecutionDto> failures = [];
+    private bool loading;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthenticationState).User;
+        userId = user.GetUserId();
+        firstName = (user.Identity?.Name ?? "").Split(' ')[0];
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        usage = await Plans.GetUsageAsync(userId);
+        projectCount = usage.Projects;
+        stats = await Analytics.GetStatsAsync(userId, null, usage.RetentionDays);
+        failures = await Analytics.GetRecentExecutionsAsync(userId, null, ExecutionStatus.Failed, 6);
+        loading = false;
+    }
+}

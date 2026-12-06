@@ -1,0 +1,16 @@
+# O que NÃO vai para dentro do build das imagens (deixa o build menor e mais rápido).
+**/bin/
+**/obj/
+**/node_modules/
+**/.vs/
+.git/
+.github/
+build/
+docs/
+*.md
+.env
+.env.*
+**/appsettings.Development.json
+**/*.user
+# CSS gerado: é recriado dentro do Dockerfile
+src/OlimposHub.Web/wwwroot/css/app.css

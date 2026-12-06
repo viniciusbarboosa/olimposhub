@@ -1,0 +1,22 @@
+@* Status com ícone + texto (cor nunca sozinha). O texto usa cor neutra; a cor do status fica no ícone. *@
+@using OlimposHub.Domain.Argos
+
+<span class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-0.5 text-theme-xs font-medium text-gray-700 dark:bg-white/5 dark:text-gray-300">
+    @switch (Status)
+    {
+        case ExecutionStatus.Succeeded:
+            <svg class="size-3.5 text-status-succeeded" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor" /><path d="m5 8.2 2 2 4-4.2" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            break;
+        case ExecutionStatus.Failed:
+            <svg class="size-3.5 text-status-failed" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor" /><path d="m5.5 5.5 5 5m0-5-5 5" stroke="#fff" stroke-width="1.6" stroke-linecap="round" /></svg>
+            break;
+        default:
+            <svg class="size-3.5 animate-spin text-status-running [animation-duration:2s]" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-opacity=".25" stroke-width="2" /><path d="M14 8a6 6 0 0 0-6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+            break;
+    }
+    @Format.StatusLabel(Status)
+</span>
+
+@code {
+    [Parameter, EditorRequired] public ExecutionStatus Status { get; set; }
+}

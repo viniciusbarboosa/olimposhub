@@ -1,0 +1,38 @@
+@* Item de menu da sidebar: fica "ativo" (azul) quando a URL atual é a dele. *@
+@implements IDisposable
+@inject NavigationManager Navigation
+
+<li>
+    <a href="@Href" class="group menu-item @(IsActive ? "menu-item-active" : "menu-item-inactive")"
+       aria-current="@(IsActive ? "page" : null)">
+        <span class="@(IsActive ? "menu-item-icon-active" : "menu-item-icon-inactive")">@Icon</span>
+        <span class="sidebar-toggled:xl:hidden">@Text</span>
+    </a>
+</li>
+
+@code {
+    [Parameter, EditorRequired] public string Href { get; set; } = "";
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+    [Parameter] public RenderFragment? Icon { get; set; }
+
+    /// <summary>Caminho que NÃO ativa este item, mesmo começando igual (ex.: /projetos/novo tem item próprio).</summary>
+    [Parameter] public string? Except { get; set; }
+
+    private bool IsActive
+    {
+        get
+        {
+            var path = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0];
+            if (Except is not null && path.StartsWith(Except, StringComparison.OrdinalIgnoreCase)) return false;
+            return path.Equals(Href, StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith(Href.TrimEnd('/') + "/", StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+        => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+}

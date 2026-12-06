@@ -24,3 +24,6 @@ secrets.json
 node_modules/
 .DS_Store
 Thumbs.db
+
+# Tailwind: CSS gerado no build (fonte em src/OlimposHub.Web/Styles/app.css)
+src/OlimposHub.Web/wwwroot/css/app.css

@@ -1,0 +1,118 @@
+/*
+ * Fonte do Tailwind CSS do OlimposHub.Web.
+ * Gerado em wwwroot/css/app.css por `npm run css:build` (o build do .NET já roda isso).
+ * NÃO edite wwwroot/css/app.css: ele é sobrescrito a cada build.
+ *
+ * Tema visual baseado no TailAdmin (MIT License, https://tailadmin.com).
+ */
+@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&display=swap") layer(base);
+@import "tailwindcss";
+
+/* Modo escuro: classe .dark no <html> (controlada por wwwroot/js/olimpos.js). */
+@custom-variant dark (&:is(.dark *));
+
+/* Sidebar: classe .sidebar-toggled no <html>. Mobile = abre a sidebar; desktop (xl) = recolhe para só ícones. */
+@custom-variant sidebar-toggled (&:where(.sidebar-toggled *));
+
+/* Dropdowns: atributo data-open no container [data-dropdown]. */
+@custom-variant dropdown-open (&:where([data-dropdown][data-open] *));
+
+@theme {
+  --font-outfit: Outfit, sans-serif;
+
+  --color-black: #101828;
+  --color-white: #ffffff;
+
+  --color-brand-25: #f2f7ff;
+  --color-brand-50: #ecf3ff;
+  --color-brand-100: #dde9ff;
+  --color-brand-200: #c2d6ff;
+  --color-brand-300: #9cb9ff;
+  --color-brand-400: #7592ff;
+  --color-brand-500: #465fff;
+  --color-brand-600: #3641f5;
+  --color-brand-700: #2a31d8;
+  --color-brand-800: #252dae;
+  --color-brand-900: #262e89;
+  --color-brand-950: #161950;
+
+  /* Status das execuções (validados para daltonismo em claro e escuro: sempre com ícone + texto). */
+  --color-status-succeeded: #0e9384;
+  --color-status-failed: #dc3c3d;
+  --color-status-running: #465fff;
+
+  --text-title-2xl: 72px;
+  --text-title-2xl--line-height: 90px;
+  --text-title-xl: 60px;
+  --text-title-xl--line-height: 72px;
+  --text-title-lg: 48px;
+  --text-title-lg--line-height: 60px;
+  --text-title-md: 36px;
+  --text-title-md--line-height: 44px;
+  --text-title-sm: 30px;
+  --text-title-sm--line-height: 38px;
+  --text-theme-xl: 20px;
+  --text-theme-xl--line-height: 30px;
+  --text-theme-sm: 14px;
+  --text-theme-sm--line-height: 20px;
+  --text-theme-xs: 12px;
+  --text-theme-xs--line-height: 18px;
+
+  --shadow-theme-xs: 0px 1px 2px 0px rgba(16, 24, 40, 0.05);
+  --shadow-theme-sm: 0px 1px 3px 0px rgba(16, 24, 40, 0.1), 0px 1px 2px 0px rgba(16, 24, 40, 0.06);
+  --shadow-theme-md: 0px 4px 8px -2px rgba(16, 24, 40, 0.1), 0px 2px 4px -2px rgba(16, 24, 40, 0.06);
+  --shadow-theme-lg: 0px 12px 16px -4px rgba(16, 24, 40, 0.08), 0px 4px 6px -2px rgba(16, 24, 40, 0.03);
+  --shadow-theme-xl: 0px 20px 24px -4px rgba(16, 24, 40, 0.08), 0px 8px 8px -4px rgba(16, 24, 40, 0.03);
+}
+
+@layer base {
+  body {
+    @apply relative z-1 bg-gray-50 font-outfit font-normal;
+  }
+  /* O Blazor foca o <h1> após navegar (acessibilidade para leitores de tela); sem contorno visual. */
+  h1:focus {
+    outline: none;
+  }
+}
+
+/* ===== Itens de menu da sidebar (iguais ao template) ===== */
+@utility menu-item {
+  @apply relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium;
+}
+@utility menu-item-active {
+  @apply bg-brand-50 text-brand-500 dark:bg-brand-500/12 dark:text-brand-400;
+}
+@utility menu-item-inactive {
+  @apply text-gray-700 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-gray-300;
+}
+@utility menu-item-disabled {
+  @apply cursor-not-allowed text-gray-400 dark:text-gray-600;
+}
+@utility menu-item-icon-active {
+  @apply text-brand-500 dark:text-brand-400;
+}
+@utility menu-item-icon-inactive {
+  @apply text-gray-500 group-hover:text-gray-700 dark:text-gray-400 dark:group-hover:text-gray-300;
+}
+
+/* ===== Scrollbars ===== */
+@utility no-scrollbar {
+  &::-webkit-scrollbar {
+    display: none;
+  }
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+@utility custom-scrollbar {
+  &::-webkit-scrollbar {
+    @apply size-1.5;
+  }
+  &::-webkit-scrollbar-track {
+    @apply rounded-full bg-transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    @apply rounded-full bg-gray-200 dark:bg-gray-700;
+  }
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-gray-200) transparent;
+}

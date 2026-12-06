@@ -1,0 +1,20 @@
+@* Foto do GitHub; se não houver, mostra as iniciais. *@
+@if (!string.IsNullOrEmpty(Url))
+{
+    <img src="@Url" alt="Foto de @Name" class="@SizeClass shrink-0 rounded-full object-cover" referrerpolicy="no-referrer" />
+}
+else
+{
+    <span class="@SizeClass flex shrink-0 items-center justify-center rounded-full bg-brand-100 font-semibold text-brand-600 dark:bg-brand-500/15 dark:text-brand-400">@Initials</span>
+}
+
+@code {
+    [Parameter] public string? Url { get; set; }
+    [Parameter] public string? Name { get; set; }
+    [Parameter] public string SizeClass { get; set; } = "size-11";
+
+    private string Initials => string.Concat((Name ?? "?")
+        .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+        .Take(2)
+        .Select(part => char.ToUpperInvariant(part[0])));
+}

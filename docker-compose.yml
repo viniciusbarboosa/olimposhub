@@ -22,5 +22,16 @@ services:
     depends_on:
       - postgres
 
+  # MongoDB do Argos (projetos, chaves, execuções). Local sem senha; em produção usa docker-compose.prod.yml.
+  mongo:
+    image: mongo:8
+    container_name: olimpos-mongo
+    command: ["--wiredTigerCacheSizeGB", "0.25"]
+    ports:
+      - "27018:27017" # 27018 no Windows: a 27017 costuma estar ocupada por um MongoDB instalado localmente
+    volumes:
+      - mongo_data:/data/db
+
 volumes:
   postgres_data:
+  mongo_data:

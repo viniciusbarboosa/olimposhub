@@ -1,0 +1,14 @@
+@* Copia Text para a área de transferência (wwwroot/js/olimpos.js, atributo data-copy). *@
+<button type="button" data-copy="@Text" title="Copiar"
+        class="group/copy inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-600 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 @Class">
+    <svg class="size-3.5 group-data-copied/copy:hidden" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="6.5" y="6.5" width="10" height="10" rx="2" stroke="currentColor" stroke-width="1.5" /><path d="M13.5 6.5v-2a2 2 0 0 0-2-2h-6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h1" stroke="currentColor" stroke-width="1.5" /></svg>
+    <svg class="hidden size-3.5 text-status-succeeded group-data-copied/copy:block" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4.5 10.5 3.5 3.5 7.5-8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    <span class="group-data-copied/copy:hidden">@Label</span>
+    <span class="hidden group-data-copied/copy:inline">Copiado!</span>
+</button>
+
+@code {
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+    [Parameter] public string Label { get; set; } = "Copiar";
+    [Parameter] public string? Class { get; set; }
+}

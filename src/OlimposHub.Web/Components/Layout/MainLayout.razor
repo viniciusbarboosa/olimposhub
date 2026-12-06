@@ -1,23 +1,24 @@
-﻿@inherits LayoutComponentBase
+@* Layout da área logada: sidebar + header + conteúdo (estrutura do template TailAdmin). *@
+@inherits LayoutComponentBase
 
-<div class="page">
-    <div class="sidebar">
-        <NavMenu />
+<div class="flex h-screen overflow-hidden">
+    <AppSidebar />
+
+    <div class="relative flex flex-1 flex-col overflow-x-hidden overflow-y-auto">
+        <AppHeader />
+
+        <main id="main-content">
+            <div class="mx-auto max-w-(--breakpoint-2xl) p-4 pb-20 md:p-6 md:pb-6">
+                @Body
+            </div>
+        </main>
     </div>
-
-    <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
-        </div>
-
-        <article class="content px-4">
-            @Body
-        </article>
-    </main>
 </div>
 
-<div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
+@* O Blazor mostra esta faixa (style="display:block") quando acontece um erro não tratado. *@
+<div id="blazor-error-ui" data-nosnippet
+     class="fixed inset-x-0 bottom-0 z-999999 hidden border-t border-red-200 bg-red-50 px-6 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+    Ocorreu um erro inesperado.
+    <a href="." class="reload ms-2 font-medium underline">Recarregar</a>
+    <span class="dismiss float-right cursor-pointer">✕</span>
 </div>

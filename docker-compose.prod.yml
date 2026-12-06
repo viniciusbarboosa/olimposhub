@@ -1,0 +1,137 @@
+# Produção (VPS). Uso, na pasta do projeto no servidor:
+#   cp .env.example .env   # e preencha
+#   docker compose -f docker-compose.prod.yml up -d --build
+# Só o Traefik fica exposto (portas 80/443). Bancos ficam na rede interna, sem porta pública.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"   # rotaciona os logs para não encher o disco
+    max-file: "3"
+
+services:
+  # Proxy reverso + HTTPS automático (Let's Encrypt).
+  traefik:
+    image: traefik:v3.6
+    container_name: olimpos-traefik
+    restart: unless-stopped
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      - --certificatesresolvers.le.acme.email=${ACME_EMAIL}
+      - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
+      - --certificatesresolvers.le.acme.httpchallenge.entrypoint=web
+      - --log.level=WARN
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - letsencrypt:/letsencrypt
+    mem_limit: 256m
+    logging: *logging
+
+  # Interface (Blazor). Recebe tudo do domínio, menos /api.
+  web:
+    build:
+      context: .
+      dockerfile: src/OlimposHub.Web/Dockerfile
+    image: olimposhub-web
+    container_name: olimpos-web
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      mongo: { condition: service_healthy }
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=olimposhub;Username=olimpos;Password=${POSTGRES_PASSWORD};GSS Encryption Mode=Disable
+      ConnectionStrings__Mongo: mongodb://olimpos:${MONGO_PASSWORD}@mongo:27017/?authSource=admin
+      Authentication__GitHub__ClientId: ${GITHUB_CLIENT_ID}
+      Authentication__GitHub__ClientSecret: ${GITHUB_CLIENT_SECRET}
+      Argos__PublicApiUrl: https://${DOMAIN}
+      Argos__PublicAppUrl: https://${DOMAIN}
+      Argos__TimeZone: America/Sao_Paulo
+    volumes:
+      - dataprotection_keys:/app/keys   # mantém os usuários logados entre deploys
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.web.rule=Host(`${DOMAIN}`)
+      - traefik.http.routers.web.entrypoints=websecure
+      - traefik.http.routers.web.tls.certresolver=le
+      - traefik.http.routers.web.priority=1
+      - traefik.http.services.web.loadbalancer.server.port=8080
+      # Blazor Server mantém a conexão (SignalR) no mesmo container: com 1 réplica não precisa de sticky session.
+    mem_limit: 512m
+    logging: *logging
+
+  # API de ingestão do Argos: https://DOMINIO/api/...
+  api:
+    build:
+      context: .
+      dockerfile: src/OlimposHub.Api/Dockerfile
+    image: olimposhub-api
+    container_name: olimpos-api
+    restart: unless-stopped
+    depends_on:
+      mongo: { condition: service_healthy }
+      web: { condition: service_started } # a Web aplica as migrations
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=olimposhub;Username=olimpos;Password=${POSTGRES_PASSWORD};GSS Encryption Mode=Disable
+      ConnectionStrings__Mongo: mongodb://olimpos:${MONGO_PASSWORD}@mongo:27017/?authSource=admin
+      Argos__TimeZone: America/Sao_Paulo
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.api.rule=Host(`${DOMAIN}`) && PathPrefix(`/api`)
+      - traefik.http.routers.api.entrypoints=websecure
+      - traefik.http.routers.api.tls.certresolver=le
+      - traefik.http.routers.api.priority=10
+      - traefik.http.services.api.loadbalancer.server.port=8080
+    mem_limit: 384m
+    logging: *logging
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: olimpos-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: olimpos
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: olimposhub
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U olimpos -d olimposhub"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    mem_limit: 512m
+    logging: *logging
+
+  mongo:
+    image: mongo:8
+    container_name: olimpos-mongo
+    restart: unless-stopped
+    command: ["--wiredTigerCacheSizeGB", "0.5"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: olimpos
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    mem_limit: 1g
+    logging: *logging
+
+volumes:
+  postgres_data:
+  mongo_data:
+  dataprotection_keys:
+  letsencrypt:

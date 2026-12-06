@@ -1,0 +1,237 @@
+@page "/projetos/{Id:guid}"
+@inject IProjectService Projects
+@inject IArgosAnalyticsService Analytics
+@inject IPlanService Plans
+@inject ArgosOptions ArgosOptions
+@inject NavigationManager Navigation
+
+<PageTitle>@(project?.Name ?? "Projeto") | OlimposHub</PageTitle>
+
+@if (notFound)
+{
+    <PageHeader Title="Projeto não encontrado" ParentText="Projetos" ParentHref="/projetos" />
+    <p class="text-sm text-gray-500 dark:text-gray-400">Ele pode ter sido apagado ou pertencer a outra conta.</p>
+}
+else if (project is null || stats is null)
+{
+    <p class="py-20 text-center text-sm text-gray-400">Carregando…</p>
+}
+else
+{
+    <PageHeader Title="@project.Name" Subtitle="@project.Description" ParentText="Projetos" ParentHref="/projetos">
+        <Actions>
+            <div class="inline-flex rounded-lg border border-gray-300 bg-white p-0.5 dark:border-gray-700 dark:bg-gray-800" role="group" aria-label="Período">
+                @foreach (var d in periodOptions)
+                {
+                    <button type="button" @onclick="() => ChangeDaysAsync(d)" aria-pressed="@(days == d)"
+                            class="rounded-md px-3 py-1.5 text-sm font-medium transition @(days == d ? "bg-gray-100 text-gray-800 dark:bg-white/10 dark:text-white" : "text-gray-500 hover:text-gray-700 dark:text-gray-400")">@(d == 1 ? "Hoje" : $"{d} dias")</button>
+                }
+            </div>
+            <button type="button" @onclick="LoadDataAsync" disabled="@loading"
+                    class="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-theme-xs transition hover:bg-gray-50 disabled:opacity-60 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-white/5">
+                <svg class="size-4 @(loading ? "animate-spin" : "")" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6M16.5 3.5v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                Atualizar
+            </button>
+        </Actions>
+    </PageHeader>
+
+    <div class="mb-6 flex gap-1 border-b border-gray-200 dark:border-gray-800" role="tablist">
+        @foreach (var t in new[] { ("visao", "Visão geral"), ("execucoes", "Execuções"), ("integracao", "Integração"), ("config", "Configurações") })
+        {
+            <button type="button" role="tab" aria-selected="@(tab == t.Item1)" @onclick="() => tab = t.Item1"
+                    class="-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition @(tab == t.Item1 ? "border-brand-500 text-brand-500 dark:text-brand-400" : "border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200")">@t.Item2</button>
+        }
+    </div>
+
+    @switch (tab)
+    {
+        case "visao":
+            <div class="mb-6 grid grid-cols-2 gap-4 md:gap-6 xl:grid-cols-4">
+                <StatTile Label="Execuções" Value="@Format.Number(stats.Total)" Hint="@($"{stats.Running} em andamento")" />
+                <StatTile Label="Taxa de sucesso" Value="@Format.Percent(stats.SuccessRate)" Hint="@($"{Format.Number(stats.Succeeded)} de {Format.Number(stats.Finished)} finalizadas")" />
+                <StatTile Label="Falhas" Value="@Format.Number(stats.Failed)" Hint="@($"nos últimos {stats.Days} dias")" />
+                <StatTile Label="Duração média" Value="@Format.Duration(stats.AvgDurationMs)" Hint="@($"95% terminam em até {Format.Duration(stats.P95DurationMs)}")" />
+            </div>
+            <div class="mb-6 grid gap-6 xl:grid-cols-2">
+                <section class="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
+                    <h2 class="mb-1 text-lg font-semibold text-gray-800 dark:text-white/90">Execuções por dia</h2>
+                    <p class="mb-5 text-sm text-gray-500 dark:text-gray-400">Por status</p>
+                    <StatusBarChart Data="stats.Daily" />
+                </section>
+                <section class="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
+                    <h2 class="mb-1 text-lg font-semibold text-gray-800 dark:text-white/90">Duração média por dia</h2>
+                    <p class="mb-5 text-sm text-gray-500 dark:text-gray-400">Execuções que passaram pelo "started"</p>
+                    <DurationLineChart Data="stats.Daily" />
+                </section>
+            </div>
+            <section class="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
+                <h2 class="mb-3 text-lg font-semibold text-gray-800 dark:text-white/90">Últimas falhas</h2>
+                <ExecutionsTable Items="recent.Where(e => e.Status == ExecutionStatus.Failed).Take(5).ToList()" EmptyText="Nenhuma falha recente. 🎉" />
+            </section>
+            break;
+
+        case "execucoes":
+            <section class="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
+                <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                    <h2 class="text-lg font-semibold text-gray-800 dark:text-white/90">Execuções recentes</h2>
+                    <div class="inline-flex rounded-lg border border-gray-300 p-0.5 dark:border-gray-700" role="group" aria-label="Filtrar por status">
+                        @foreach (var f in statusFilters)
+                        {
+                            <button type="button" @onclick="() => FilterAsync(f.Status)" aria-pressed="@(statusFilter == f.Status)"
+                                    class="rounded-md px-3 py-1.5 text-xs font-medium transition @(statusFilter == f.Status ? "bg-gray-100 text-gray-800 dark:bg-white/10 dark:text-white" : "text-gray-500 hover:text-gray-700 dark:text-gray-400")">@f.Label</button>
+                        }
+                    </div>
+                </div>
+                <ExecutionsTable Items="recent" EmptyText="Nenhuma execução com esse filtro." />
+                <p class="mt-3 text-xs text-gray-400">Mostrando até 50 · histórico guardado por @(usage?.RetentionDays ?? 7) dias no plano @(usage?.PlanName).</p>
+            </section>
+            break;
+
+        case "integracao":
+            <section class="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
+                <h2 class="mb-4 text-lg font-semibold text-gray-800 dark:text-white/90">Como integrar</h2>
+                <EndpointsGuide BaseUrl="@ArgosOptions.PublicApiUrl" ApiKey="@(newKey ?? project.ApiKeyPrefix)" IsFullKey="@(newKey is not null)" />
+            </section>
+            break;
+
+        case "config":
+            <div class="grid max-w-3xl gap-6">
+                <section class="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
+                    <h2 class="mb-4 text-lg font-semibold text-gray-800 dark:text-white/90">Alertas</h2>
+                    <label class="flex cursor-pointer items-start gap-3">
+                        <input type="checkbox" checked="@project.NotifyOnFailure" @onchange="ToggleNotifyAsync" class="mt-0.5 size-4 accent-brand-500" />
+                        <span>
+                            <span class="block text-sm font-medium text-gray-800 dark:text-white/90">Notificar por e-mail quando der erro</span>
+                            <span class="block text-xs text-gray-500 dark:text-gray-400">O envio de e-mails chega em breve; a preferência já fica salva.</span>
+                        </span>
+                    </label>
+                </section>
+
+                <section class="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
+                    <h2 class="mb-1 text-lg font-semibold text-gray-800 dark:text-white/90">Chave de API</h2>
+                    <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">Chave atual: <code class="text-gray-800 dark:text-gray-200">@(project.ApiKeyPrefix)…</code></p>
+                    @if (newKey is not null)
+                    {
+                        <div class="mb-4 rounded-xl border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-900">
+                            <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">⚠ Nova chave: copie agora, ela não será mostrada de novo.</p>
+                            <div class="flex flex-wrap items-center gap-3">
+                                <code class="min-w-0 flex-1 break-all text-sm text-gray-800 dark:text-gray-200">@newKey</code>
+                                <CopyButton Text="@newKey" Label="Copiar chave" />
+                            </div>
+                        </div>
+                    }
+                    @if (confirm == "regen")
+                    {
+                        <p class="mb-3 text-sm text-gray-700 dark:text-gray-300">A chave atual para de funcionar na hora. Seus jobs precisarão da nova. Continuar?</p>
+                        <div class="flex gap-3">
+                            <button type="button" @onclick="RegenerateAsync" class="rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-600">Sim, gerar nova chave</button>
+                            <button type="button" @onclick="() => confirm = null" class="px-3 text-sm font-medium text-gray-600 dark:text-gray-400">Cancelar</button>
+                        </div>
+                    }
+                    else
+                    {
+                        <button type="button" @onclick="@(() => confirm = "regen")" class="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5">Gerar nova chave</button>
+                    }
+                </section>
+
+                <section class="rounded-2xl border border-status-failed/40 bg-white p-5 lg:p-6 dark:bg-white/3">
+                    <h2 class="mb-1 text-lg font-semibold text-gray-800 dark:text-white/90">Apagar projeto</h2>
+                    <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">Remove o projeto, a chave e todas as execuções. Não dá para desfazer.</p>
+                    @if (confirm == "delete")
+                    {
+                        <label for="confirm-name" class="mb-1.5 block text-sm text-gray-700 dark:text-gray-300">Digite <b>@project.Name</b> para confirmar:</label>
+                        <input id="confirm-name" @bind="confirmName" @bind:event="oninput" class="mb-3 h-10 w-full max-w-sm rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 dark:border-gray-700 dark:text-white/90" />
+                        <div class="flex gap-3">
+                            <button type="button" @onclick="DeleteAsync" disabled="@(confirmName != project.Name)" class="rounded-lg bg-status-failed px-4 py-2.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-40">Apagar para sempre</button>
+                            <button type="button" @onclick="() => { confirm = null; confirmName = string.Empty; }" class="px-3 text-sm font-medium text-gray-600 dark:text-gray-400">Cancelar</button>
+                        </div>
+                    }
+                    else
+                    {
+                        <button type="button" @onclick="@(() => confirm = "delete")" class="rounded-lg border border-status-failed/50 px-4 py-2.5 text-sm font-medium text-status-failed hover:bg-status-failed/5">Apagar projeto</button>
+                    }
+                </section>
+            </div>
+            break;
+    }
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthenticationState { get; set; } = default!;
+
+    private static readonly int[] periodOptions = [1, 7];
+    private static readonly (string Label, ExecutionStatus? Status)[] statusFilters =
+    [
+        ("Todas", null), ("Falhas", ExecutionStatus.Failed), ("Concluídas", ExecutionStatus.Succeeded), ("Em andamento", ExecutionStatus.Running),
+    ];
+
+    private Guid userId;
+    private ProjectDto? project;
+    private PlanUsageDto? usage;
+    private ExecutionStatsDto? stats;
+    private IReadOnlyList<ExecutionDto> recent = [];
+    private ExecutionStatus? statusFilter;
+    private int days = 7;
+    private string tab = "visao";
+    private bool loading, notFound;
+    private string? newKey, confirm;
+    private string confirmName = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        userId = (await AuthenticationState).User.GetUserId();
+        project = await Projects.GetAsync(userId, Id);
+        if (project is null)
+        {
+            notFound = true;
+            return;
+        }
+        usage = await Plans.GetUsageAsync(userId);
+        days = usage.RetentionDays;
+        await LoadDataAsync();
+    }
+
+    private async Task LoadDataAsync()
+    {
+        loading = true;
+        stats = await Analytics.GetStatsAsync(userId, Id, days);
+        recent = await Analytics.GetRecentExecutionsAsync(userId, Id, statusFilter, 50);
+        loading = false;
+    }
+
+    private async Task ChangeDaysAsync(int value)
+    {
+        days = value;
+        await LoadDataAsync();
+    }
+
+    private async Task FilterAsync(ExecutionStatus? status)
+    {
+        statusFilter = status;
+        recent = await Analytics.GetRecentExecutionsAsync(userId, Id, statusFilter, 50);
+    }
+
+    private async Task ToggleNotifyAsync(ChangeEventArgs e)
+    {
+        var notify = e.Value is true;
+        if (await Projects.UpdateNotifyOnFailureAsync(userId, Id, notify))
+            project = project! with { NotifyOnFailure = notify };
+    }
+
+    private async Task RegenerateAsync()
+    {
+        newKey = await Projects.RegenerateApiKeyAsync(userId, Id);
+        confirm = null;
+        project = await Projects.GetAsync(userId, Id);
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (confirmName != project?.Name) return;
+        await Projects.DeleteAsync(userId, Id);
+        Navigation.NavigateTo("/projetos");
+    }
+}

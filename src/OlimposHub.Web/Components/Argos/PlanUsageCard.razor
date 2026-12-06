@@ -1,0 +1,43 @@
+@using OlimposHub.Application.Argos
+
+<div class="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
+    <div class="mb-5 flex items-center justify-between">
+        <h2 class="text-lg font-semibold text-gray-800 dark:text-white/90">Seu plano</h2>
+        <span class="rounded-full bg-brand-50 px-2.5 py-0.5 text-theme-xs font-medium text-brand-600 dark:bg-brand-500/15 dark:text-brand-400">@Usage.PlanName</span>
+    </div>
+
+    @Meter("Projetos", Usage.Projects, Usage.MaxProjects)
+    @Meter("Execuções neste mês", Usage.ExecutionsThisMonth, Usage.MaxExecutionsPerMonth)
+
+    <ul class="mt-5 space-y-2 border-t border-gray-100 pt-5 text-sm text-gray-500 dark:border-gray-800 dark:text-gray-400">
+        <li class="flex justify-between"><span>Histórico guardado</span><span class="font-medium text-gray-700 dark:text-gray-300">@Usage.RetentionDays dias</span></li>
+        <li class="flex justify-between"><span>Corpo por chamada</span><span class="font-medium text-gray-700 dark:text-gray-300">até @(Usage.MaxPayloadBytes / 1024) KB</span></li>
+    </ul>
+    <p class="mt-4 text-xs text-gray-400">Plano Pro com limites maiores: em breve.</p>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PlanUsageDto Usage { get; set; } = default!;
+
+    private static RenderFragment Meter(string label, int used, int max) => __builder =>
+    {
+        var ratio = max == 0 ? 0 : (double)used / max;
+        <div class="mb-4">
+            <div class="mb-1.5 flex justify-between text-sm">
+                <span class="text-gray-600 dark:text-gray-400">@label</span>
+                <span class="font-medium text-gray-800 dark:text-white/90">@Format.Number(used) <span class="font-normal text-gray-400">/ @Format.Number(max)</span></span>
+            </div>
+            <div class="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800" role="progressbar" aria-valuenow="@used" aria-valuemin="0" aria-valuemax="@max" aria-label="@label">
+                <div class="h-full rounded-full bg-brand-500" style="width:@Charts.ChartMath.Pct(used, max)%"></div>
+            </div>
+            @if (ratio >= 1)
+            {
+                <p class="mt-1 text-xs font-medium text-gray-700 dark:text-gray-300">⚠ Limite atingido</p>
+            }
+            else if (ratio >= 0.8)
+            {
+                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">⚠ Perto do limite</p>
+            }
+        </div>
+    };
+}
