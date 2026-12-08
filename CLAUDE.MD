@@ -56,7 +56,7 @@ Respeite estritamente a separação dos 5 projetos existentes em `src/` e **NÃO
 - Aplicar migration: `dotnet ef database update --project src/OlimposHub.Infrastructure --startup-project src/OlimposHub.Web`
   - Migrations ficam em `src/OlimposHub.Infrastructure/Persistence/Migrations` (use `--output-dir Persistence/Migrations` ao criar).
 - Connection strings: `ConnectionStrings:Postgres` e `ConnectionStrings:Mongo` (User Secrets do `OlimposHub.Web` **e** do `OlimposHub.Api` localmente; `ConnectionStrings__Postgres`/`__Mongo` no Docker). Mongo local = `mongodb://localhost:27018` (a 27017 do Windows pode estar ocupada por um MongoDB instalado).
-- Produção: `docker compose -f docker-compose.prod.yml up -d --build` com `.env` (modelo `.env.example`). Traefik v3 + Let's Encrypt; `/api/*` → Api, resto → Web; bancos sem porta pública. Passo a passo: `DEPLOY-HOSTINGER.md`. Backup: `deploy/backup.sh`.
+- Produção: `docker compose -f docker-compose.prod.yml up -d --build` com `.env` (modelo `.env.example`). Traefik v3 + Let's Encrypt; `/api/*` → Api, resto → Web; bancos sem porta pública. Passo a passo: `docs/Operação/Deploy Hostinger KVM 2.md`. Backup: `deploy/backup.sh`.
 - Dockerfiles em `src/OlimposHub.Web/Dockerfile` (estágio Node gera o CSS → publish com `-p:SkipTailwind=true`) e `src/OlimposHub.Api/Dockerfile`; build sempre com contexto na raiz do repo.
 
 ## 6. Persistência (como está montado)
@@ -83,8 +83,21 @@ Respeite estritamente a separação dos 5 projetos existentes em `src/` e **NÃO
 - **Plano:** limites em `Domain/Plans/PlanLimits.cs` (Free: 3 projetos, 5.000 execuções/mês, 7 dias, 16 KB). Toda leitura de limite passa por `IPlanService.GetLimitsAsync` (ponto de entrada do plano Pro). Contador mensal atômico em `usage_monthly` (upsert com `executions < limite`; DuplicateKey = limite atingido).
 - **E-mail de falha:** `IEmailSender`/`SmtpEmailSender`/`FailureEmailTemplate` prontos; registro na DI e envio em `FailureNotificationService` **comentados** (passos no próprio arquivo). Flag por projeto: `NotifyOnFailure`.
 - Telas: `Pages/App/Painel.razor`, `Projetos.razor`, `ProjetoNovo.razor`, `ProjetoDetalhe.razor`; componentes em `Components/Argos` e `Components/Shared`.
+- **Identidade Argos:** sidebar tem o bloco do produto (`ArgosMark`) com Monitoramento (`/projetos`) e Database (`/database`); "Novo projeto" fica só na tela Projetos. Header mostra "Você está no Argos"; páginas do Argos usam `PageHeader Eyebrow="Argos · ..."`.
+
+## 8.1 Argos Database (mini banco para iniciantes)
+- Mongo: `db_tables` (campos embutidos com Id estável `c_xxxxxxxx`; renomear não mexe nos dados), `db_rows` (`values` indexado pelo **Id do campo**), `db_connections` (chave `argosdb_` + SHA-256, prefixo 14).
+- Tipos `DbColumnType`: Text, Number, Boolean, Date, Email. Conversão/validação em `Domain/Argos/Database/DbValues.cs` (tela manda texto, API manda JSON). Mudar tipo converte e limpa os incompatíveis.
+- Limites Free em `PlanLimits`: 3 tabelas, 50 registros/tabela (reserva atômica `rowCount < limite` + `$inc`), 12 campos, 2 conexões.
+- Serviço único `ArgosDatabaseService` implementa `IArgosDatabaseService` (tela, por `userId`) e `IDatabaseApiService` (API, por conexão).
+- API `Api/Endpoints/ArgosDatabaseEndpoints.cs`: `/api/v1/argos/db/tables`, `/tables/{tabela}/rows[/{id}]` com GET/POST/PATCH/PUT/DELETE; header `X-Argos-Key`; CORS aberto (`argos-db`); conexão `ReadOnly` → 403 em escrita; 409 tabela cheia.
+- Telas em `Pages/App/Database/` e componentes em `Components/Argos/Database/`.
+- Exportar: `GET /database/exportar?formato=postgres|mysql|sqlserver|sqlite|json|mongodb[&tabela=id]` (endpoint da **Web**, cookie, `Web/Endpoints/DatabaseExportEndpoints.cs`); geração pura em `Application/Argos/Database/DbExporter.cs`. Links de download no Blazor precisam do atributo `download`.
+- Dados de teste: `DbFakeData.Generate` (valor pelo tipo + nome do campo) + `InsertRowsAsync` (lote atômico) / `ClearRowsAsync`.
 
 ## 9. Estado Atual (divergências conhecidas das regras acima)
 - Plano Pro / Stripe / tabelas `plans` e `subscriptions` ainda não existem (todos são Free).
 - `user_logins` (multi-provedor) ainda não existe: o login usa `user_profiles.ExternalSubjectId` (id do GitHub).
-- Ideias e decisões em aberto (Stripe, Argos, multi-login): `docs/IDEIAS.md`. Histórico das entregas: `ESTUDO.md`, `GUIA-ATUALIZACOES-2.md`, `GUIA-ATUALIZACOES-3.md`.
+- Documentação = **cofre do Obsidian em `docs/`** (abrir a pasta `docs` como cofre, não a raiz). Entrada: `docs/Início.md`.
+  - `Entregas/` (guias de estudo de cada entrega, modelo em `Templates/Entrega.md`), `Operação/` (deploy), `Ideias/` (`Ideias e Decisões`, `Roadmap do Argos`, `Jornadas com Playwright`).
+  - Ao criar/atualizar notas: propriedades (frontmatter) com `tags`/`data`/`status`, links internos `[[Nome da Nota]]` (sem `.md`), e manter `Início.md` como índice. `CLAUDE.MD` fica na raiz (fora do cofre).

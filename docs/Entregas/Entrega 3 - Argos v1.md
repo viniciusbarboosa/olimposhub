@@ -1,9 +1,15 @@
+---
+tags: [entrega, argos, mongo, deploy]
+entrega: 3
+data: 2026-12-06
+status: concluída
+---
 # Guia de Atualizações 3: Argos utilizável (Projetos, Endpoints, Gráficos, Plano Free e Deploy)
 
-> Continuação do `GUIA-ATUALIZACOES-2.md` (login, landing e área logada).
+> Continuação da [[Entrega 2 - Login e Área Logada]] (login, landing e área logada).
 > Esta é a **Entrega 3**: a primeira versão que dá para usar de verdade e subir na VPS.
 > Leia com o código aberto ao lado: cada seção aponta o arquivo real.
-> Para colocar no ar, siga o `DEPLOY-HOSTINGER.md`.
+> Para colocar no ar, siga o [[Deploy Hostinger KVM 2]]. Próximos passos: [[Roadmap do Argos]].
 
 ---
 
@@ -33,7 +39,7 @@ de execuções, falhas e duração, sempre dentro dos **limites do plano Free**.
 | Telas | Gráficos (barras empilhadas + linha) sem biblioteca JS | `Web/Components/Charts/*` |
 | Telas | Guia de integração (curl, PowerShell, C#), tabela de execuções, card do plano | `Web/Components/Argos/*` |
 | Deploy | Dockerfiles, compose de produção com Traefik + HTTPS, backup | `src/*/Dockerfile`, `docker-compose.prod.yml`, `deploy/backup.sh` |
-| Docs | Este guia + guia de deploy | `GUIA-ATUALIZACOES-3.md`, `DEPLOY-HOSTINGER.md` |
+| Docs | Este guia + guia de deploy | [[Entrega 3 - Argos v1]], [[Deploy Hostinger KVM 2]] |
 
 ---
 
@@ -268,7 +274,7 @@ ao clicar em **Atualizar**.
 
 ---
 
-## 9. Deploy (resumo; detalhes no `DEPLOY-HOSTINGER.md`)
+## 9. Deploy (resumo; detalhes no [[Deploy Hostinger KVM 2]])
 
 ```
 Internet ──► Traefik (80/443, HTTPS Let's Encrypt)

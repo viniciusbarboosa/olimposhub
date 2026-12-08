@@ -8,7 +8,7 @@
 @if (created is not null)
 {
     @* Sucesso: mostra a chave UMA vez + os 3 endpoints *@
-    <PageHeader Title="@created.Project.Name" Subtitle="Projeto criado! Configure seu job com os dados abaixo." ParentText="Projetos" ParentHref="/projetos" />
+    <PageHeader Eyebrow="Argos · Monitoramento" Title="@created.Project.Name" Subtitle="Projeto criado! Configure seu job com os dados abaixo." ParentText="Projetos" ParentHref="/projetos" />
 
     <div class="mb-6 rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
         <h2 class="mb-1 text-lg font-semibold text-gray-800 dark:text-white/90">Sua chave de API</h2>
@@ -30,7 +30,7 @@
 }
 else
 {
-    <PageHeader Title="Novo projeto" Subtitle="Cada projeto representa um job, script ou processo que você quer acompanhar." ParentText="Projetos" ParentHref="/projetos" />
+    <PageHeader Eyebrow="Argos · Monitoramento" Title="Novo projeto" Subtitle="Cada projeto representa um job, script ou processo que você quer acompanhar." ParentText="Projetos" ParentHref="/projetos" />
 
     @if (usage is { CanCreateProject: false })
     {

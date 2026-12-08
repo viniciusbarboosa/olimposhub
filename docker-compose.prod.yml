@@ -54,7 +54,7 @@ services:
       Authentication__GitHub__ClientSecret: ${GITHUB_CLIENT_SECRET}
       Argos__PublicApiUrl: https://${DOMAIN}
       Argos__PublicAppUrl: https://${DOMAIN}
-      Argos__TimeZone: America/Sao_Paulo
+      Argos__TimeZoneId: America/Sao_Paulo
     volumes:
       - dataprotection_keys:/app/keys   # mantém os usuários logados entre deploys
     labels:
@@ -83,7 +83,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=olimposhub;Username=olimpos;Password=${POSTGRES_PASSWORD};GSS Encryption Mode=Disable
       ConnectionStrings__Mongo: mongodb://olimpos:${MONGO_PASSWORD}@mongo:27017/?authSource=admin
-      Argos__TimeZone: America/Sao_Paulo
+      Argos__TimeZoneId: America/Sao_Paulo
     labels:
       - traefik.enable=true
       - traefik.http.routers.api.rule=Host(`${DOMAIN}`) && PathPrefix(`/api`)

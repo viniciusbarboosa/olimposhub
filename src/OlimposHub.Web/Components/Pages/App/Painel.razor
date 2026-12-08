@@ -6,7 +6,7 @@
 
 <PageTitle>Painel | OlimposHub</PageTitle>
 
-<PageHeader Title="Painel" Subtitle="@($"Olá, {firstName}! Resumo dos últimos {stats?.Days ?? 7} dias de todos os seus projetos.")">
+<PageHeader Eyebrow="Argos · Visão geral" Title="Painel" Subtitle="@($"Olá, {firstName}! Resumo dos últimos {stats?.Days ?? 7} dias de todos os seus projetos.")">
     <Actions>
         <button type="button" @onclick="LoadAsync" disabled="@loading"
                 class="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-theme-xs transition hover:bg-gray-50 disabled:opacity-60 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-white/5">

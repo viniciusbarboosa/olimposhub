@@ -1,0 +1,34 @@
+@* Input de uma célula conforme o tipo do campo. Trabalha sempre com texto (o serviço converte e valida). *@
+
+@switch (Column.Type)
+{
+    case DbColumnType.Boolean:
+        <select value="@Value" @onchange="e => Changed(e.Value?.ToString())" aria-label="@Column.Name" class="@css">
+            <option value="">—</option>
+            <option value="true">Sim</option>
+            <option value="false">Não</option>
+        </select>
+        break;
+    case DbColumnType.Number:
+        <input type="number" step="any" value="@Value" @oninput="e => Changed(e.Value?.ToString())" aria-label="@Column.Name" placeholder="0" class="@css" />
+        break;
+    case DbColumnType.Date:
+        <input type="date" value="@Value" @onchange="e => Changed(e.Value?.ToString())" aria-label="@Column.Name" class="@css" />
+        break;
+    case DbColumnType.Email:
+        <input type="email" value="@Value" @oninput="e => Changed(e.Value?.ToString())" aria-label="@Column.Name" placeholder="nome@exemplo.com" class="@css" />
+        break;
+    default:
+        <input type="text" value="@Value" @oninput="e => Changed(e.Value?.ToString())" aria-label="@Column.Name" maxlength="2000" placeholder="@(Column.Required ? "obrigatório" : "")" class="@css" />
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired] public DbColumnDto Column { get; set; } = default!;
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+
+    private const string css = "h-9 w-full min-w-32 rounded-md border border-brand-300 bg-white px-2 text-sm text-gray-800 focus:ring-3 focus:ring-brand-500/15 focus:outline-hidden dark:border-brand-700 dark:bg-gray-900 dark:text-white/90";
+
+    private Task Changed(string? value) => ValueChanged.InvokeAsync(value);
+}

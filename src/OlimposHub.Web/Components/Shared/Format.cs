@@ -8,6 +8,16 @@ public static class Format
 {
     public static string Number(int value) => value.ToString("N0");
 
+    /// <summary>Valor de um campo do Argos Database para exibir na tabela.</summary>
+    public static string DbValue(object? value) => value switch
+    {
+        null => "",
+        double d => d.ToString("#,##0.##########"),
+        bool b => b ? "Sim" : "Não",
+        DateTime dt => dt.ToString("dd/MM/yyyy"),
+        _ => value.ToString() ?? "",
+    };
+
     public static string Percent(double? ratio) => ratio is null ? "—" : $"{ratio * 100:0.#}%";
 
     public static string Duration(double? ms) => ms switch

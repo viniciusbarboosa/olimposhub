@@ -8,11 +8,15 @@ namespace OlimposHub.Infrastructure.Argos;
 /// <summary>Gera chaves "argos_xxxxxxxx…" (256 bits aleatórios) e calcula o hash que vai para o banco.</summary>
 public static class ApiKeyGenerator
 {
-    public static (string PlainKey, string Prefix, string Hash) Generate()
+    public static (string PlainKey, string Prefix, string Hash) Generate() =>
+        Generate(ProjectApiKey.KeyPrefix, ProjectApiKey.VisiblePrefixLength);
+
+    /// <summary>Gera uma chave com outro prefixo (ex.: "argosdb_" das conexões do Argos Database).</summary>
+    public static (string PlainKey, string Prefix, string Hash) Generate(string keyPrefix, int visiblePrefixLength)
     {
         var random = RandomNumberGenerator.GetBytes(32);
-        var plain = ProjectApiKey.KeyPrefix + Base64Url.EncodeToString(random);
-        return (plain, plain[..ProjectApiKey.VisiblePrefixLength], ComputeHash(plain));
+        var plain = keyPrefix + Base64Url.EncodeToString(random);
+        return (plain, plain[..visiblePrefixLength], ComputeHash(plain));
     }
 
     public static string ComputeHash(string plainKey) =>

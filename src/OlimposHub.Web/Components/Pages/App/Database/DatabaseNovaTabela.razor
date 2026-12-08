@@ -1,0 +1,242 @@
+@page "/database/nova"
+@inject IArgosDatabaseService Db
+@inject ArgosOptions ArgosOptions
+@inject NavigationManager Navigation
+
+<PageTitle>Nova tabela | Argos</PageTitle>
+
+<PageHeader Eyebrow="Argos · Database" Title="Nova tabela" Subtitle="Dê um nome, escolha os campos e pronto: a API já fica disponível."
+            ParentText="Database" ParentHref="/database" />
+
+@if (usage is null)
+{
+    <p class="py-20 text-center text-sm text-gray-400">Carregando…</p>
+}
+else if (!usage.CanCreateTable)
+{
+    <div class="max-w-2xl rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">
+        <h2 class="mb-2 text-lg font-semibold text-gray-800 dark:text-white/90">⚠ Limite de tabelas atingido</h2>
+        <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">O plano @usage.PlanName permite @usage.MaxTables tabelas. Apague uma que não usa mais ou aguarde o plano Pro.</p>
+        <a href="/database" class="text-sm font-medium text-brand-500 hover:text-brand-600">Ver minhas tabelas</a>
+    </div>
+}
+else
+{
+    <div class="grid gap-6 xl:grid-cols-5">
+        <div class="space-y-6 xl:col-span-3">
+            @* Modelos prontos *@
+            <section class="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
+                <h2 class="mb-1 text-base font-semibold text-gray-800 dark:text-white/90">Começar com um modelo <span class="font-normal text-gray-400">(opcional)</span></h2>
+                <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">Preenche os campos para você. Depois é só ajustar.</p>
+                <div class="grid gap-3 sm:grid-cols-3">
+                    @foreach (var template in templates)
+                    {
+                        <button type="button" @onclick="() => Apply(template)"
+                                class="rounded-xl border border-gray-200 p-3 text-left transition hover:border-brand-300 hover:bg-brand-50/40 dark:border-gray-700 dark:hover:border-brand-700 dark:hover:bg-brand-500/5">
+                            <span class="mb-1 block text-lg">@template.Emoji</span>
+                            <span class="block font-mono text-sm font-semibold text-gray-800 dark:text-white/90">@template.Name</span>
+                            <span class="block text-xs text-gray-500 dark:text-gray-400">@string.Join(", ", template.Columns.Select(c => c.Name))</span>
+                        </button>
+                    }
+                </div>
+            </section>
+
+            @* Nome *@
+            <section class="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
+                <label for="table-name" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">Nome da tabela <span class="text-gray-400">*</span></label>
+                <input id="table-name" @bind="tableName" @bind:event="oninput" maxlength="60" placeholder="Ex.: clientes"
+                       class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 font-mono text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" />
+                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    @if (Slug.Length == 0)
+                    {
+                        <span>Use letras minúsculas, números e _ (ex.: <code>clientes</code>, <code>pedidos_2026</code>).</span>
+                    }
+                    else if (Slug != tableName.Trim())
+                    {
+                        <span>Será salva como <code class="font-semibold text-gray-800 dark:text-gray-200">@Slug</code></span>
+                    }
+                    else
+                    {
+                        <span>✓ Nome válido</span>
+                    }
+                </p>
+
+                <label for="table-desc" class="mt-5 mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">Descrição</label>
+                <input id="table-desc" @bind="description" maxlength="200" placeholder="Para que serve esta tabela? (opcional)"
+                       class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" />
+            </section>
+
+            @* Campos *@
+            <section class="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
+                <div class="mb-4 flex items-baseline justify-between">
+                    <h2 class="text-base font-semibold text-gray-800 dark:text-white/90">Campos</h2>
+                    <span class="text-xs text-gray-400">@columns.Count / @usage.MaxColumnsPerTable</span>
+                </div>
+                <p class="mb-4 text-xs text-gray-500 dark:text-gray-400">
+                    Os campos <code>id</code>, <code>created_at</code> e <code>updated_at</code> são criados automaticamente.
+                </p>
+
+                <div class="space-y-3">
+                    @for (var i = 0; i < columns.Count; i++)
+                    {
+                        var column = columns[i];
+                        var index = i;
+                        <div class="rounded-xl border border-gray-200 p-3 dark:border-gray-700">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <DbTypeIcon Type="column.Type" />
+                                <input @bind="column.Name" @bind:event="oninput" aria-label="Nome do campo" placeholder="nome_do_campo" maxlength="60"
+                                       class="h-10 min-w-36 flex-1 rounded-lg border border-gray-300 bg-transparent px-3 font-mono text-sm text-gray-800 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" />
+                                <select @bind="column.Type" aria-label="Tipo do campo"
+                                        class="h-10 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90">
+                                    @foreach (var type in Enum.GetValues<DbColumnType>())
+                                    {
+                                        <option value="@type">@DbTypeIcon.Label(type)</option>
+                                    }
+                                </select>
+                                <label class="flex cursor-pointer items-center gap-1.5 px-1 text-xs text-gray-600 dark:text-gray-400">
+                                    <input type="checkbox" @bind="column.Required" class="size-4 accent-brand-500" /> Obrigatório
+                                </label>
+                                <button type="button" @onclick="() => columns.RemoveAt(index)" disabled="@(columns.Count == 1)" aria-label="Remover campo"
+                                        class="flex size-9 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-30 dark:hover:bg-white/5">
+                                    <svg class="size-4" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+                                </button>
+                            </div>
+                            <p class="mt-1.5 ps-9 text-xs text-gray-400">
+                                @DbTypeIcon.Hint(column.Type)
+                                @if (!string.IsNullOrWhiteSpace(column.Name) && DbTable.Slugify(column.Name) != column.Name.Trim())
+                                {
+                                    <span> · será salvo como <code class="text-gray-700 dark:text-gray-300">@DbTable.Slugify(column.Name)</code></span>
+                                }
+                            </p>
+                        </div>
+                    }
+                </div>
+
+                <button type="button" @onclick="AddColumn" disabled="@(columns.Count >= usage.MaxColumnsPerTable)"
+                        class="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-gray-300 py-3 text-sm font-medium text-gray-600 transition hover:border-brand-300 hover:text-brand-500 disabled:opacity-40 dark:border-gray-700 dark:text-gray-400">
+                    <svg class="size-4" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+                    Adicionar campo
+                </button>
+            </section>
+
+            @if (error is not null)
+            {
+                <p class="rounded-lg bg-gray-100 p-3 text-sm text-gray-700 dark:bg-white/5 dark:text-gray-300">⚠ @error</p>
+            }
+            <div class="flex items-center gap-3">
+                <button type="button" @onclick="CreateAsync" disabled="@saving"
+                        class="rounded-lg bg-brand-500 px-5 py-3 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600 disabled:opacity-60">
+                    @(saving ? "Criando…" : "Criar tabela")
+                </button>
+                <a href="/database" class="px-3 py-3 text-sm font-medium text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200">Cancelar</a>
+            </div>
+        </div>
+
+        @* Prévia ao vivo *@
+        <aside class="xl:col-span-2">
+            <div class="sticky top-24 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
+                <p class="mb-3 text-xs font-semibold tracking-wider text-gray-400 uppercase">Prévia</p>
+                <p class="mb-4 font-mono text-lg font-semibold text-gray-800 dark:text-white/90">@(Slug.Length > 0 ? Slug : "sua_tabela")</p>
+                <div class="custom-scrollbar mb-5 overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-700">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-gray-50 text-gray-500 dark:bg-white/3 dark:text-gray-400">
+                            <tr>
+                                <th class="px-3 py-2 font-mono font-medium whitespace-nowrap">id</th>
+                                @foreach (var c in columns)
+                                {
+                                    <th class="px-3 py-2 font-medium whitespace-nowrap">
+                                        <span class="inline-flex items-center gap-1.5"><DbTypeIcon Type="c.Type" Small /><span class="font-mono">@(DbTable.Slugify(c.Name) is { Length: > 0 } s ? s : "…")</span>@(c.Required ? "*" : "")</span>
+                                    </th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td colspan="@(columns.Count + 1)" class="px-3 py-6 text-center text-gray-400">Os registros aparecem aqui depois de criar.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="mb-1.5 text-xs font-medium text-gray-500 dark:text-gray-400">Seu endpoint</p>
+                <code class="block rounded-lg bg-gray-950 p-3 text-xs break-all text-gray-300">@ArgosOptions.PublicApiUrl.TrimEnd('/')/api/v1/argos/db/tables/@(Slug.Length > 0 ? Slug : "sua_tabela")/rows</code>
+                <p class="mt-3 text-xs text-gray-400">Depois de criar, faça uma conexão para pegar a chave da API.</p>
+            </div>
+        </aside>
+    </div>
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthenticationState { get; set; } = default!;
+
+    private Guid userId;
+    private DatabaseUsageDto? usage;
+    private string tableName = "";
+    private string? description;
+    private List<ColumnDraft> columns = [new() { Name = "nome", Type = DbColumnType.Text, Required = true }];
+    private string? error;
+    private bool saving;
+
+    private string Slug => DbTable.Slugify(tableName);
+
+    protected override async Task OnInitializedAsync()
+    {
+        userId = (await AuthenticationState).User.GetUserId();
+        usage = await Db.GetUsageAsync(userId);
+    }
+
+    private void AddColumn() => columns.Add(new ColumnDraft { Name = "", Type = DbColumnType.Text });
+
+    private void Apply(TableTemplate template)
+    {
+        tableName = template.Name;
+        description = template.Description;
+        columns = template.Columns.Select(c => new ColumnDraft { Name = c.Name, Type = c.Type, Required = c.Required }).ToList();
+        error = null;
+    }
+
+    private async Task CreateAsync()
+    {
+        error = null;
+        if (columns.Any(c => string.IsNullOrWhiteSpace(c.Name)))
+        {
+            error = "Todos os campos precisam de um nome.";
+            return;
+        }
+
+        saving = true;
+        var request = new CreateDbTableRequest(Slug, description,
+            columns.Select(c => new DbColumnInput(null, DbTable.Slugify(c.Name), c.Type, c.Required)).ToList());
+        var result = await Db.CreateTableAsync(userId, request);
+        saving = false;
+
+        if (result.Ok) Navigation.NavigateTo($"/database/{result.Value!.Id}?nova=1");
+        else error = result.Error;
+    }
+
+    private sealed class ColumnDraft
+    {
+        public string Name { get; set; } = "";
+        public DbColumnType Type { get; set; }
+        public bool Required { get; set; }
+    }
+
+    private sealed record TableTemplate(string Emoji, string Name, string Description, DbColumnInput[] Columns);
+
+    private static readonly TableTemplate[] templates =
+    [
+        new("👥", "clientes", "Cadastro de clientes",
+        [
+            new(null, "nome", DbColumnType.Text, true), new(null, "email", DbColumnType.Email, false),
+            new(null, "telefone", DbColumnType.Text, false), new(null, "ativo", DbColumnType.Boolean, false),
+        ]),
+        new("✅", "tarefas", "Lista de tarefas",
+        [
+            new(null, "titulo", DbColumnType.Text, true), new(null, "concluida", DbColumnType.Boolean, false),
+            new(null, "prazo", DbColumnType.Date, false), new(null, "prioridade", DbColumnType.Number, false),
+        ]),
+        new("📦", "produtos", "Catálogo de produtos",
+        [
+            new(null, "nome", DbColumnType.Text, true), new(null, "preco", DbColumnType.Number, true),
+            new(null, "estoque", DbColumnType.Number, false), new(null, "disponivel", DbColumnType.Boolean, false),
+        ]),
+    ];
+}

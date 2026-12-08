@@ -1,0 +1,173 @@
+@page "/database"
+@inject IArgosDatabaseService Db
+@inject ArgosOptions ArgosOptions
+
+<PageTitle>Database | Argos</PageTitle>
+
+<PageHeader Eyebrow="Argos · Database" Title="Seu banco de dados"
+            Subtitle="Crie tabelas, escolha os campos e use os dados no seu site ou app por uma API pronta.">
+    <Actions>
+        @if (tables is { Count: > 0 })
+        {
+            <DbExportMenu Label="Exportar tudo" />
+        }
+        @if (usage?.CanCreateTable == false)
+        {
+            <span class="text-sm text-gray-500 dark:text-gray-400">Limite de tabelas do plano atingido</span>
+            <span class="cursor-not-allowed rounded-lg bg-gray-200 px-4 py-2.5 text-sm font-medium text-gray-500 dark:bg-gray-800" aria-disabled="true">Nova tabela</span>
+        }
+        else
+        {
+            <a href="/database/nova" class="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600">
+                <svg class="size-4" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+                Nova tabela
+            </a>
+        }
+    </Actions>
+</PageHeader>
+
+@if (usage is null || tables is null)
+{
+    <p class="py-20 text-center text-sm text-gray-400">Carregando…</p>
+}
+else
+{
+    @* Uso do plano *@
+    <div class="mb-6 grid gap-4 sm:grid-cols-3">
+        @Meter("Tabelas", usage.Tables, usage.MaxTables, "criadas")
+        @Meter("Conexões", usage.Connections, usage.MaxConnections, "ativas")
+        <div class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
+            <p class="mb-2 text-sm text-gray-500 dark:text-gray-400">Plano @usage.PlanName</p>
+            <p class="text-sm text-gray-700 dark:text-gray-300">
+                Até <b>@usage.MaxRowsPerTable registros</b> e <b>@usage.MaxColumnsPerTable campos</b> por tabela.
+            </p>
+            <p class="mt-1 text-xs text-gray-400">Plano Pro com limites maiores: em breve.</p>
+        </div>
+    </div>
+
+    <div class="mb-6 flex gap-1 border-b border-gray-200 dark:border-gray-800" role="tablist">
+        @foreach (var t in new[] { ("tabelas", $"Tabelas ({tables.Count})"), ("conexoes", $"Conexões ({connections.Count})") })
+        {
+            <button type="button" role="tab" aria-selected="@(tab == t.Item1)" @onclick="() => tab = t.Item1"
+                    class="-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition @(tab == t.Item1 ? "border-brand-500 text-brand-500 dark:text-brand-400" : "border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200")">@t.Item2</button>
+        }
+    </div>
+
+    @if (tab == "tabelas")
+    {
+        @if (tables.Count == 0)
+        {
+            @* Primeiro acesso: explica em 3 passos *@
+            <div class="rounded-2xl border border-dashed border-gray-300 bg-white p-8 lg:p-10 dark:border-gray-700 dark:bg-white/3">
+                <div class="mx-auto max-w-2xl text-center">
+                    <ArgosMark Size="lg" Class="mx-auto mb-5" />
+                    <h2 class="mb-2 text-xl font-semibold text-gray-800 dark:text-white/90">Seu primeiro banco de dados em 3 passos</h2>
+                    <p class="mb-8 text-sm text-gray-500 dark:text-gray-400">Sem instalar nada, sem SQL. Ideal para projetos pessoais, protótipos e estudos.</p>
+                    <ol class="mb-8 grid gap-4 text-left sm:grid-cols-3">
+                        @Step(1, "Crie uma tabela", "Ex.: clientes, tarefas, produtos")
+                        @Step(2, "Escolha os campos", "Texto, número, sim/não, data, e-mail")
+                        @Step(3, "Crie uma conexão", "E use a API no seu site ou app")
+                    </ol>
+                    <a href="/database/nova" class="inline-flex rounded-lg bg-brand-500 px-5 py-3 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600">Criar minha primeira tabela</a>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+                @foreach (var t in tables)
+                {
+                    <a href="/database/@t.Id" class="group flex flex-col rounded-2xl border border-gray-200 bg-white p-5 transition hover:border-brand-300 hover:shadow-theme-md dark:border-gray-800 dark:bg-white/3 dark:hover:border-brand-800">
+                        <div class="mb-1 flex items-center gap-3">
+                            <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-500 dark:bg-brand-500/15 dark:text-brand-400">
+                                <svg class="size-5" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.75" y="4.75" width="16.5" height="14.5" rx="2" stroke="currentColor" stroke-width="1.5" /><path d="M3.75 9.75h16.5M9.75 9.75v9.5" stroke="currentColor" stroke-width="1.5" /></svg>
+                            </span>
+                            <div class="min-w-0">
+                                <h2 class="truncate font-mono text-base font-semibold text-gray-800 group-hover:text-brand-500 dark:text-white/90">@t.Name</h2>
+                                <p class="text-xs text-gray-400">atualizada @Format.Ago(t.UpdatedAt)</p>
+                            </div>
+                        </div>
+                        <p class="mt-3 mb-4 line-clamp-2 min-h-10 text-sm text-gray-500 dark:text-gray-400">@(t.Description ?? "Sem descrição")</p>
+
+                        <div class="mb-5 flex flex-wrap gap-1.5">
+                            @foreach (var c in t.Columns.Take(5))
+                            {
+                                <span class="inline-flex items-center gap-1.5 rounded-md border border-gray-200 py-0.5 ps-0.5 pe-2 text-xs text-gray-600 dark:border-gray-700 dark:text-gray-300">
+                                    <DbTypeIcon Type="c.Type" Small />@c.Name
+                                </span>
+                            }
+                            @if (t.Columns.Count > 5)
+                            {
+                                <span class="rounded-md px-2 py-0.5 text-xs text-gray-400">+@(t.Columns.Count - 5)</span>
+                            }
+                        </div>
+
+                        <div class="mt-auto border-t border-gray-100 pt-4 dark:border-gray-800">
+                            <div class="mb-1.5 flex justify-between text-xs">
+                                <span class="text-gray-500 dark:text-gray-400">Registros</span>
+                                <span class="font-medium text-gray-800 dark:text-white/90">@t.RowCount <span class="font-normal text-gray-400">/ @usage.MaxRowsPerTable</span></span>
+                            </div>
+                            <div class="h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                                <div class="h-full rounded-full bg-brand-500" style="width:@ChartMath.Pct(t.RowCount, usage.MaxRowsPerTable)%"></div>
+                            </div>
+                        </div>
+                    </a>
+                }
+            </div>
+        }
+    }
+    else
+    {
+        <DbConnections Usage="usage" Connections="connections" Tables="tables" BaseUrl="@ArgosOptions.PublicApiUrl" OnChanged="LoadAsync" />
+    }
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthenticationState { get; set; } = default!;
+
+    [SupplyParameterFromQuery(Name = "aba")] public string? Aba { get; set; }
+
+    private Guid userId;
+    private DatabaseUsageDto? usage;
+    private IReadOnlyList<DbTableSummaryDto>? tables;
+    private IReadOnlyList<DatabaseConnectionDto> connections = [];
+    private string tab = "tabelas";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Aba == "conexoes") tab = "conexoes";
+        userId = (await AuthenticationState).User.GetUserId();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        usage = await Db.GetUsageAsync(userId);
+        tables = await Db.ListTablesAsync(userId);
+        connections = await Db.ListConnectionsAsync(userId);
+    }
+
+    private static RenderFragment Meter(string label, int used, int max, string suffix) => __builder =>
+    {
+        <div class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
+            <div class="mb-2 flex items-baseline justify-between">
+                <p class="text-sm text-gray-500 dark:text-gray-400">@label</p>
+                <p class="text-xs text-gray-400">@(used >= max ? "⚠ limite atingido" : $"{max - used} disponível(is)")</p>
+            </div>
+            <p class="mb-3 text-2xl font-semibold text-gray-800 dark:text-white/90">@used <span class="text-base font-normal text-gray-400">/ @max @suffix</span></p>
+            <div class="h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800" role="progressbar" aria-valuenow="@used" aria-valuemax="@max" aria-label="@label">
+                <div class="h-full rounded-full bg-brand-500" style="width:@ChartMath.Pct(used, max)%"></div>
+            </div>
+        </div>
+    };
+
+    private static RenderFragment Step(int number, string title, string text) => __builder =>
+    {
+        <li class="rounded-xl border border-gray-200 p-4 dark:border-gray-800">
+            <span class="mb-3 flex size-7 items-center justify-center rounded-full bg-brand-500 text-xs font-semibold text-white">@number</span>
+            <p class="text-sm font-medium text-gray-800 dark:text-white/90">@title</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400">@text</p>
+        </li>
+    };
+}

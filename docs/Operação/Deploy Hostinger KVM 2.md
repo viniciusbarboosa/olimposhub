@@ -1,7 +1,13 @@
+---
+tags: [operação, deploy, vps, docker]
+servidor: Hostinger KVM 2 (Ubuntu 24.04)
+atualizado: 2026-12-06
+---
 # Deploy na VPS Hostinger KVM 2 (via SSH)
 
 > Do zero até `https://SEU_DOMINIO` no ar: Ubuntu 24.04 + Docker Compose + Traefik (HTTPS automático).
 > Tempo estimado: 30 a 45 minutos, sendo a maior parte esperando o DNS e o primeiro build.
+> Contexto técnico: [[Entrega 3 - Argos v1]] (seção 9).
 > Os comandos com `$` rodam **no seu PC**; os outros rodam **na VPS** (conectado por SSH).
 
 **O que vai rodar na VPS (8 GB de RAM, 2 vCPU):**

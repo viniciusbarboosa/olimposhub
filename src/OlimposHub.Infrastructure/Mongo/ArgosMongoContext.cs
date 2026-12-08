@@ -4,6 +4,7 @@ using MongoDB.Bson.Serialization.Conventions;
 using MongoDB.Bson.Serialization.Serializers;
 using MongoDB.Driver;
 using OlimposHub.Domain.Argos;
+using OlimposHub.Domain.Argos.Database;
 
 namespace OlimposHub.Infrastructure.Mongo;
 
@@ -17,6 +18,9 @@ public sealed class ArgosMongoContext
     public const string ApiKeysCollection = "project_api_keys";
     public const string ExecutionsCollection = "executions";
     public const string UsageCollection = "usage_monthly";
+    public const string DbTablesCollection = "db_tables";
+    public const string DbRowsCollection = "db_rows";
+    public const string DbConnectionsCollection = "db_connections";
 
     static ArgosMongoContext()
     {
@@ -41,6 +45,9 @@ public sealed class ArgosMongoContext
         ApiKeys = Database.GetCollection<ProjectApiKey>(ApiKeysCollection);
         Executions = Database.GetCollection<Execution>(ExecutionsCollection);
         Usage = Database.GetCollection<MonthlyUsage>(UsageCollection);
+        DbTables = Database.GetCollection<DbTable>(DbTablesCollection);
+        DbRows = Database.GetCollection<DbRow>(DbRowsCollection);
+        DbConnections = Database.GetCollection<DatabaseConnection>(DbConnectionsCollection);
     }
 
     public IMongoDatabase Database { get; }
@@ -48,6 +55,11 @@ public sealed class ArgosMongoContext
     public IMongoCollection<ProjectApiKey> ApiKeys { get; }
     public IMongoCollection<Execution> Executions { get; }
     public IMongoCollection<MonthlyUsage> Usage { get; }
+
+    // Argos Database
+    public IMongoCollection<DbTable> DbTables { get; }
+    public IMongoCollection<DbRow> DbRows { get; }
+    public IMongoCollection<DatabaseConnection> DbConnections { get; }
 
     /// <summary>Cria os índices (idempotente: pode rodar a cada inicialização).</summary>
     public async Task EnsureIndexesAsync(CancellationToken ct = default)
@@ -69,6 +81,21 @@ public sealed class ArgosMongoContext
             // TTL: o próprio Mongo apaga a execução quando chega em ExpiresAt (retenção do plano).
             new CreateIndexModel<Execution>(Builders<Execution>.IndexKeys.Ascending(e => e.ExpiresAt),
                 new CreateIndexOptions { ExpireAfter = TimeSpan.Zero }),
+        ], ct);
+
+        // Argos Database: nome da tabela único por usuário (é o nome usado na URL da API).
+        await DbTables.Indexes.CreateOneAsync(new CreateIndexModel<DbTable>(
+            Builders<DbTable>.IndexKeys.Ascending(t => t.UserId).Ascending(t => t.Name),
+            new CreateIndexOptions { Unique = true }), cancellationToken: ct);
+
+        await DbRows.Indexes.CreateOneAsync(new CreateIndexModel<DbRow>(
+            Builders<DbRow>.IndexKeys.Ascending(r => r.TableId).Ascending(r => r.CreatedAt)), cancellationToken: ct);
+
+        await DbConnections.Indexes.CreateManyAsync(
+        [
+            new CreateIndexModel<DatabaseConnection>(Builders<DatabaseConnection>.IndexKeys.Ascending(c => c.Hash),
+                new CreateIndexOptions { Unique = true }),
+            new CreateIndexModel<DatabaseConnection>(Builders<DatabaseConnection>.IndexKeys.Ascending(c => c.UserId)),
         ], ct);
     }
 }

@@ -9,12 +9,21 @@ public sealed record PlanLimits(
     int MaxProjects,
     int MaxExecutionsPerMonth,
     int RetentionDays,
-    int MaxPayloadBytes)
+    int MaxPayloadBytes,
+    int MaxDbTables,
+    int MaxDbRowsPerTable,
+    int MaxDbColumnsPerTable,
+    int MaxDbConnections)
 {
     public static readonly PlanLimits Free = new(
         Name: "Free",
         MaxProjects: 3,
         MaxExecutionsPerMonth: 5_000,
         RetentionDays: 7,
-        MaxPayloadBytes: 16 * 1024);
+        MaxPayloadBytes: 16 * 1024,
+        // Argos Database
+        MaxDbTables: 3,
+        MaxDbRowsPerTable: 50,
+        MaxDbColumnsPerTable: 12,
+        MaxDbConnections: 2);
 }

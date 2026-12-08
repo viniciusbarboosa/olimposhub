@@ -4,10 +4,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MongoDB.Driver;
 using OlimposHub.Application.Argos;
+using OlimposHub.Application.Argos.Database;
 using OlimposHub.Application.Interfaces;
 using OlimposHub.Application.Notifications;
 using OlimposHub.Application.Plans;
 using OlimposHub.Infrastructure.Argos;
+using OlimposHub.Infrastructure.Argos.Database;
 using OlimposHub.Infrastructure.Mongo;
 using OlimposHub.Infrastructure.Notifications;
 using OlimposHub.Infrastructure.Persistence;
@@ -52,6 +54,11 @@ public static class DependencyInjection
         services.AddScoped<IExecutionIngestionService, ExecutionIngestionService>();
         services.AddScoped<IArgosAnalyticsService, ArgosAnalyticsService>();
         services.AddScoped<IFailureNotificationService, FailureNotificationService>();
+
+        // Argos Database: uma implementação atende a tela e a API (mesma instância no escopo).
+        services.AddScoped<ArgosDatabaseService>();
+        services.AddScoped<IArgosDatabaseService>(sp => sp.GetRequiredService<ArgosDatabaseService>());
+        services.AddScoped<IDatabaseApiService>(sp => sp.GetRequiredService<ArgosDatabaseService>());
 
         // ===== ALERTAS POR E-MAIL (pronto, desativado) =====
         // Descomente quando configurar Email:Smtp:* e ative o bloco em FailureNotificationService.

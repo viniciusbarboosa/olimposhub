@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using OlimposHub.Infrastructure;
 using OlimposHub.Web.Auth;
 using OlimposHub.Web.Components;
+using OlimposHub.Web.Endpoints;
 
 // Datas e números em português (ex.: 1.234, "seg, 07/12") em qualquer servidor, inclusive no container Linux.
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo("pt-BR");
@@ -61,6 +62,7 @@ app.UseAntiforgery();
 
 app.MapStaticAssets();
 app.MapAuthEndpoints();
+app.MapDatabaseExportEndpoints();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

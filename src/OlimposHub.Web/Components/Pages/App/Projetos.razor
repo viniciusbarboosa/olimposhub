@@ -4,7 +4,7 @@
 
 <PageTitle>Projetos | OlimposHub</PageTitle>
 
-<PageHeader Title="Projetos" Subtitle="@(usage is null ? null : $"{usage.Projects} de {usage.MaxProjects} projetos no plano {usage.PlanName} · números dos últimos {usage.RetentionDays} dias")">
+<PageHeader Eyebrow="Argos · Monitoramento" Title="Projetos" Subtitle="@(usage is null ? null : $"{usage.Projects} de {usage.MaxProjects} projetos no plano {usage.PlanName} · números dos últimos {usage.RetentionDays} dias")">
     <Actions>
         @if (usage?.CanCreateProject == false)
         {

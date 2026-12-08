@@ -1,0 +1,75 @@
+@* Endpoints de CRUD de uma tabela + exemplos prontos (com os campos reais). *@
+
+<div>
+    <ul class="mb-5 divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
+        @foreach (var e in endpoints)
+        {
+            var disabled = ReadOnly && e.Method != "GET";
+            <li class="flex flex-wrap items-center gap-3 px-4 py-2.5 @(disabled ? "opacity-45" : "")">
+                <span class="w-16 shrink-0 rounded-md px-2 py-0.5 text-center font-mono text-[11px] font-semibold @MethodTone(e.Method)">@e.Method</span>
+                <code class="min-w-0 flex-1 truncate text-xs text-gray-700 dark:text-gray-300">@Url(e.Path)</code>
+                <span class="hidden text-xs text-gray-500 md:inline dark:text-gray-400">@e.Label</span>
+                <CopyButton Text="@Url(e.Path)" />
+            </li>
+        }
+    </ul>
+
+    <div class="mb-4 grid gap-3 text-sm text-gray-600 md:grid-cols-2 dark:text-gray-400">
+        <p>🔑 Envie a chave no header <code class="text-gray-800 dark:text-gray-200">X-Argos-Key</code>.</p>
+        <p>📦 Corpo em JSON com os <b>nomes dos campos</b>. Ex.: <code class="text-gray-800 dark:text-gray-200">@DbSnippets.SampleBody(Columns, indented: false)</code></p>
+    </div>
+
+    <div class="overflow-hidden rounded-xl bg-gray-950 ring-1 ring-white/10">
+        <div class="flex items-center justify-between gap-2 border-b border-white/10 px-2 py-2">
+            <div class="flex flex-wrap gap-1" role="tablist">
+                @foreach (var tab in Snippets)
+                {
+                    <button type="button" role="tab" aria-selected="@(selected == tab.Key)" @onclick="() => selected = tab.Key"
+                            class="rounded-md px-3 py-1.5 text-xs font-medium transition @(selected == tab.Key ? "bg-white/10 text-white" : "text-gray-400 hover:text-white")">@tab.Key</button>
+                }
+            </div>
+            <CopyButton Text="@Current" Class="border-white/10! bg-white/5! text-gray-300! hover:bg-white/10!" />
+        </div>
+        <pre class="custom-scrollbar max-h-[28rem] overflow-auto p-4 text-[13px] leading-6 text-gray-300"><code>@Current</code></pre>
+    </div>
+
+    @if (!IsFullKey)
+    {
+        <p class="mt-3 text-xs text-gray-400">Troque <code>@(ApiKey)...</code> pela chave completa da conexão (ela só aparece uma vez, ao criar).</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string BaseUrl { get; set; } = "";
+    [Parameter, EditorRequired] public string ApiKey { get; set; } = "";
+    [Parameter, EditorRequired] public string Table { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<DbColumnDto> Columns { get; set; } = [];
+    [Parameter] public bool IsFullKey { get; set; }
+    [Parameter] public bool ReadOnly { get; set; }
+
+    private string selected = "JavaScript";
+
+    private IReadOnlyList<KeyValuePair<string, string>> Snippets =>
+        DbSnippets.Build(BaseUrl, IsFullKey ? ApiKey : ApiKey + "...", Table, Columns, ReadOnly);
+
+    private string Current => Snippets.First(s => s.Key == selected).Value;
+
+    private string Url(string path) => $"{BaseUrl.TrimEnd('/')}/api/v1/argos/db/tables/{Table}/rows{path}";
+
+    private static readonly (string Method, string Path, string Label)[] endpoints =
+    [
+        ("GET", "", "Listar registros (?limit=50&offset=0)"),
+        ("GET", "/{id}", "Ler um registro"),
+        ("POST", "", "Criar registro"),
+        ("PATCH", "/{id}", "Alterar campos (PUT também)"),
+        ("DELETE", "/{id}", "Apagar registro"),
+    ];
+
+    private static string MethodTone(string method) => method switch
+    {
+        "GET" => "bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400",
+        "POST" => "bg-gray-900 text-white dark:bg-white dark:text-gray-900",
+        "DELETE" => "bg-gray-100 text-gray-700 ring-1 ring-status-failed/40 dark:bg-white/5 dark:text-gray-300",
+        _ => "bg-gray-100 text-gray-700 dark:bg-white/10 dark:text-gray-300",
+    };
+}

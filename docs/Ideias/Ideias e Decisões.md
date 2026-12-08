@@ -1,6 +1,11 @@
+---
+tags: [ideias, backlog]
+atualizado: 2026-12-08
+---
 # OlimposHub — Ideias e decisões em aberto
 
 Backlog de ideias para analisar depois. Nada aqui está decidido até sair desta lista.
+Veja também: [[Roadmap do Argos]] (prioridades) e [[Jornadas com Playwright]] (novo produto).
 
 ## Decididas
 

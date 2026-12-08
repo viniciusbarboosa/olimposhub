@@ -1,0 +1,17 @@
+@* Marca do Argos: o "olho que tudo vê" (Argos Panoptes, o gigante de cem olhos). Usado na sidebar, no header e nos títulos. *@
+<span class="inline-flex shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-cyan-500 text-white shadow-theme-xs @SizeClass @Class" aria-hidden="true">
+    <svg class="@IconClass" viewBox="0 0 24 24" fill="none">
+        <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+        <circle cx="12" cy="12" r="3.2" fill="currentColor" />
+        <circle cx="13.2" cy="10.8" r="1" class="fill-brand-500" />
+    </svg>
+</span>
+
+@code {
+    /// <summary>sm = 24px, md = 32px, lg = 44px.</summary>
+    [Parameter] public string Size { get; set; } = "md";
+    [Parameter] public string? Class { get; set; }
+
+    private string SizeClass => Size switch { "sm" => "size-6 rounded-md", "lg" => "size-11 rounded-xl", _ => "size-8" };
+    private string IconClass => Size switch { "sm" => "size-4", "lg" => "size-7", _ => "size-5" };
+}

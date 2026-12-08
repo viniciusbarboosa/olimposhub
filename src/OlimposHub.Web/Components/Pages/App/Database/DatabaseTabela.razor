@@ -1,0 +1,440 @@
+@page "/database/{Id:guid}"
+@inject IArgosDatabaseService Db
+@inject ArgosOptions ArgosOptions
+@inject NavigationManager Navigation
+
+<PageTitle>@(table?.Name ?? "Tabela") | Argos Database</PageTitle>
+
+@if (notFound)
+{
+    <PageHeader Eyebrow="Argos · Database" Title="Tabela não encontrada" ParentText="Database" ParentHref="/database" />
+    <p class="text-sm text-gray-500 dark:text-gray-400">Ela pode ter sido apagada ou pertencer a outra conta.</p>
+}
+else if (table is null || usage is null)
+{
+    <p class="py-20 text-center text-sm text-gray-400">Carregando…</p>
+}
+else
+{
+    <PageHeader Eyebrow="Argos · Database" Title="@table.Name" Subtitle="@table.Description" ParentText="Database" ParentHref="/database">
+        <Actions>
+            <DbExportMenu TableId="table.Id" />
+            <div class="min-w-48">
+                <div class="mb-1 flex justify-between text-xs">
+                    <span class="text-gray-500 dark:text-gray-400">Registros</span>
+                    <span class="font-medium text-gray-800 dark:text-white/90">@table.RowCount / @usage.MaxRowsPerTable</span>
+                </div>
+                <div class="h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800" role="progressbar" aria-valuenow="@table.RowCount" aria-valuemax="@usage.MaxRowsPerTable" aria-label="Registros usados">
+                    <div class="h-full rounded-full bg-brand-500" style="width:@ChartMath.Pct(table.RowCount, usage.MaxRowsPerTable)%"></div>
+                </div>
+            </div>
+        </Actions>
+    </PageHeader>
+
+    @if (justCreated)
+    {
+        <div class="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-brand-200 bg-brand-50/60 p-4 text-sm text-gray-700 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-gray-300">
+            <span class="text-lg">🎉</span>
+            <span class="flex-1">Tabela criada! Adicione registros aqui mesmo, ou crie uma <b>conexão</b> para usar pela API.</span>
+            <button type="button" @onclick="() => { justCreated = false; tab = TabApi; }" class="font-medium text-brand-600 hover:underline dark:text-brand-400">Ver a API →</button>
+        </div>
+    }
+
+    <div class="mb-6 flex gap-1 overflow-x-auto border-b border-gray-200 dark:border-gray-800" role="tablist">
+        @foreach (var t in new[] { (TabData, "Dados"), (TabFields, $"Campos ({table.Columns.Count})"), (TabApi, "API"), (TabConfig, "Configurações") })
+        {
+            <button type="button" role="tab" aria-selected="@(tab == t.Item1)" @onclick="() => tab = t.Item1"
+                    class="-mb-px border-b-2 px-4 py-2.5 text-sm font-medium whitespace-nowrap transition @(tab == t.Item1 ? "border-brand-500 text-brand-500 dark:text-brand-400" : "border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200")">@t.Item2</button>
+        }
+    </div>
+
+    @switch (tab)
+    {
+        case TabData:
+            <section class="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3">
+                <div class="flex flex-wrap items-center gap-3 border-b border-gray-100 p-4 dark:border-gray-800">
+                    <div class="relative min-w-48 flex-1">
+                        <svg class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-gray-400" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="5.25" stroke="currentColor" stroke-width="1.5" /><path d="m13 13 3.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+                        <input @bind="search" @bind:event="oninput" placeholder="Filtrar nesta página…" aria-label="Filtrar registros"
+                               class="h-10 w-full max-w-sm rounded-lg border border-gray-300 bg-transparent ps-9 pe-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:text-white/90" />
+                    </div>
+                    @if (table.RowCount >= usage.MaxRowsPerTable)
+                    {
+                        <span class="text-xs text-gray-500 dark:text-gray-400">⚠ Tabela cheia (@usage.MaxRowsPerTable registros no plano @usage.PlanName)</span>
+                    }
+                    <button type="button" @onclick="() => showFake = !showFake" aria-expanded="@showFake"
+                            class="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5">
+                        <svg class="size-4" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.5 11.6 7l4.4 1.5-4.4 1.6L10 14.5l-1.6-4.4L4 8.5 8.4 7 10 2.5ZM15.5 13l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /></svg>
+                        Gerar dados de teste
+                    </button>
+                    <button type="button" @onclick="StartNew" disabled="@(adding || table.RowCount >= usage.MaxRowsPerTable)"
+                            class="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600 disabled:opacity-50">
+                        <svg class="size-4" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+                        Novo registro
+                    </button>
+                </div>
+
+                @if (showFake)
+                {
+                    <DbFakeDataPanel Table="table" MaxRows="usage.MaxRowsPerTable" OnGenerated="OnFakeGeneratedAsync" OnClose="() => showFake = false" />
+                }
+                @if (fakeMessage is not null)
+                {
+                    <p class="border-b border-gray-100 px-4 py-3 text-sm text-gray-700 dark:border-gray-800 dark:text-gray-300">@fakeMessage</p>
+                }
+
+                <div class="custom-scrollbar overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="border-b border-gray-100 bg-gray-50/60 text-xs text-gray-500 dark:border-gray-800 dark:bg-white/2 dark:text-gray-400">
+                            <tr>
+                                <th class="w-10 px-4 py-3 font-medium">#</th>
+                                @foreach (var c in table.Columns)
+                                {
+                                    <th class="px-3 py-3 font-medium whitespace-nowrap">
+                                        <span class="inline-flex items-center gap-1.5"><DbTypeIcon Type="c.Type" Small /><span class="font-mono">@c.Name</span>@if (c.Required) { <span class="text-gray-400" title="Obrigatório">*</span> }</span>
+                                    </th>
+                                }
+                                <th class="px-3 py-3 font-medium whitespace-nowrap">Criado</th>
+                                <th class="w-28 px-4 py-3"><span class="sr-only">Ações</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (adding)
+                            {
+                                <tr class="border-b border-gray-100 bg-brand-50/40 dark:border-gray-800 dark:bg-brand-500/5">
+                                    <td class="px-4 py-2 text-xs text-gray-400">novo</td>
+                                    @foreach (var c in table.Columns)
+                                    {
+                                        <td class="px-2 py-2"><DbCellInput Column="c" Value="@draft.GetValueOrDefault(c.Id)" ValueChanged="v => draft[c.Id] = v" /></td>
+                                    }
+                                    <td></td>
+                                    <td class="px-4 py-2">@RowActions(SaveNewAsync, CancelEdit)</td>
+                                </tr>
+                                @ErrorRow()
+                            }
+
+                            @if (rowsPage.Rows.Count == 0 && !adding)
+                            {
+                                <tr>
+                                    <td colspan="@(table.Columns.Count + 3)" class="px-4 py-14 text-center">
+                                        <p class="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">Nenhum registro ainda</p>
+                                        <p class="text-sm text-gray-500 dark:text-gray-400">Clique em <b>Novo registro</b>, use <b>Gerar dados de teste</b> ou envie pela API (aba API).</p>
+                                    </td>
+                                </tr>
+                            }
+
+                            @foreach (var (row, number) in VisibleRows)
+                            {
+                                if (editingId == row.Id)
+                                {
+                                    <tr class="border-b border-gray-100 bg-brand-50/40 dark:border-gray-800 dark:bg-brand-500/5">
+                                        <td class="px-4 py-2 text-xs text-gray-400">@number</td>
+                                        @foreach (var c in table.Columns)
+                                        {
+                                            <td class="px-2 py-2"><DbCellInput Column="c" Value="@draft.GetValueOrDefault(c.Id)" ValueChanged="v => draft[c.Id] = v" /></td>
+                                        }
+                                        <td class="px-3 py-2 text-xs whitespace-nowrap text-gray-400">@ArgosOptions.ToLocal(row.CreatedAt).ToString("dd/MM HH:mm")</td>
+                                        <td class="px-4 py-2">@RowActions(SaveEditAsync, CancelEdit)</td>
+                                    </tr>
+                                    @ErrorRow()
+                                }
+                                else
+                                {
+                                    <tr class="group border-b border-gray-100 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-white/2">
+                                        <td class="px-4 py-3 text-xs text-gray-400">@number</td>
+                                        @foreach (var c in table.Columns)
+                                        {
+                                            <td class="max-w-64 truncate px-3 py-3 text-gray-700 dark:text-gray-300">@Cell(c, row.Values.GetValueOrDefault(c.Id))</td>
+                                        }
+                                        <td class="px-3 py-3 text-xs whitespace-nowrap text-gray-400" title="@ArgosOptions.ToLocal(row.CreatedAt).ToString("dd/MM/yyyy HH:mm:ss")">@Format.Ago(row.CreatedAt)</td>
+                                        <td class="px-4 py-2">
+                                            @if (confirmDeleteRow == row.Id)
+                                            {
+                                                <span class="flex items-center gap-1.5">
+                                                    <button type="button" @onclick="() => DeleteRowAsync(row.Id)" class="rounded-md bg-status-failed px-2.5 py-1 text-xs font-medium text-white">Apagar</button>
+                                                    <button type="button" @onclick="() => confirmDeleteRow = null" class="px-1 text-xs text-gray-500">Não</button>
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="flex gap-1 opacity-60 transition group-hover:opacity-100">
+                                                    <button type="button" @onclick="() => StartEdit(row)" title="Editar" aria-label="Editar registro @number"
+                                                            class="flex size-8 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:hover:bg-white/10 dark:hover:text-white">
+                                                        <svg class="size-4" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m13 3.5 3.5 3.5L7 16.5H3.5V13L13 3.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /></svg>
+                                                    </button>
+                                                    <button type="button" @onclick="() => confirmDeleteRow = row.Id" title="Apagar" aria-label="Apagar registro @number"
+                                                            class="flex size-8 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-status-failed dark:hover:bg-white/10">
+                                                        <svg class="size-4" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 6h12M8 6V4h4v2m-6 0 .7 10h6.6L14 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                                                    </button>
+                                                </span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                @if (rowsPage.Total > rowsPage.Limit)
+                {
+                    <div class="flex items-center justify-between border-t border-gray-100 p-4 text-sm dark:border-gray-800">
+                        <span class="text-gray-500 dark:text-gray-400">@(rowsPage.Offset + 1)–@(Math.Min(rowsPage.Offset + rowsPage.Limit, rowsPage.Total)) de @rowsPage.Total</span>
+                        <div class="flex gap-2">
+                            <button type="button" @onclick="() => LoadRowsAsync(rowsPage.Offset - rowsPage.Limit)" disabled="@(rowsPage.Offset == 0)" class="rounded-lg border border-gray-300 px-3 py-1.5 disabled:opacity-40 dark:border-gray-700">Anterior</button>
+                            <button type="button" @onclick="() => LoadRowsAsync(rowsPage.Offset + rowsPage.Limit)" disabled="@(rowsPage.Offset + rowsPage.Limit >= rowsPage.Total)" class="rounded-lg border border-gray-300 px-3 py-1.5 disabled:opacity-40 dark:border-gray-700">Próxima</button>
+                        </div>
+                    </div>
+                }
+            </section>
+            break;
+
+        case TabFields:
+            <DbColumnsEditor Table="table" Usage="usage" OnTableChanged="OnTableChangedAsync" />
+            break;
+
+        case TabApi:
+            <section class="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
+                <h2 class="mb-1 text-lg font-semibold text-gray-800 dark:text-white/90">Endpoints de CRUD desta tabela</h2>
+                <p class="mb-5 text-sm text-gray-500 dark:text-gray-400">Criar, listar, ler, alterar e apagar registros a partir do seu site, app ou script.</p>
+
+                @if (connections.Count == 0)
+                {
+                    <div class="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-gray-300 p-4 dark:border-gray-700">
+                        <span class="flex-1 text-sm text-gray-600 dark:text-gray-400">🔑 Você ainda não tem uma <b>conexão</b>. Ela gera a chave que o seu código usa.</span>
+                        <a href="/database?aba=conexoes" class="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600">Criar conexão</a>
+                    </div>
+                }
+                <DbApiGuide BaseUrl="@ArgosOptions.PublicApiUrl" ApiKey="@(connections.FirstOrDefault()?.Prefix ?? "argosdb_SUA_CHAVE")"
+                            Table="@table.Name" Columns="table.Columns" />
+            </section>
+            break;
+
+        case TabConfig:
+            <div class="grid max-w-3xl gap-6">
+                <section class="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
+                    <h2 class="mb-4 text-lg font-semibold text-gray-800 dark:text-white/90">Nome e descrição</h2>
+                    <label for="rename" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">Nome</label>
+                    <input id="rename" @bind="renameTo" maxlength="40" class="mb-1 h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 font-mono text-sm text-gray-800 dark:border-gray-700 dark:text-white/90" />
+                    <p class="mb-4 text-xs text-gray-500 dark:text-gray-400">⚠ Mudar o nome muda a URL da API: atualize o seu código.</p>
+                    <label for="redesc" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">Descrição</label>
+                    <input id="redesc" @bind="redescribe" maxlength="200" class="mb-4 h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 dark:border-gray-700 dark:text-white/90" />
+                    @if (configMessage is not null) { <p class="mb-3 text-sm text-gray-700 dark:text-gray-300">@configMessage</p> }
+                    <button type="button" @onclick="RenameAsync" class="rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-600">Salvar</button>
+                </section>
+
+                <section class="rounded-2xl border border-status-failed/40 bg-white p-5 lg:p-6 dark:bg-white/3">
+                    <h2 class="mb-1 text-lg font-semibold text-gray-800 dark:text-white/90">Apagar tabela</h2>
+                    <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">Remove a tabela e os @table.RowCount registros. Não dá para desfazer.</p>
+                    <label for="confirm-table" class="mb-1.5 block text-sm text-gray-700 dark:text-gray-300">Digite <b>@table.Name</b> para confirmar:</label>
+                    <input id="confirm-table" @bind="confirmName" @bind:event="oninput" class="mb-3 h-10 w-full max-w-sm rounded-lg border border-gray-300 bg-transparent px-3 font-mono text-sm text-gray-800 dark:border-gray-700 dark:text-white/90" />
+                    <div>
+                        <button type="button" @onclick="DeleteTableAsync" disabled="@(confirmName != table.Name)" class="rounded-lg bg-status-failed px-4 py-2.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-40">Apagar para sempre</button>
+                    </div>
+                </section>
+            </div>
+            break;
+    }
+}
+
+@code {
+    private const string TabData = "dados", TabFields = "campos", TabApi = "api", TabConfig = "config";
+    private const int PageSize = 50;
+
+    [Parameter] public Guid Id { get; set; }
+    [SupplyParameterFromQuery(Name = "nova")] public int? Nova { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthenticationState { get; set; } = default!;
+
+    private Guid userId;
+    private DbTableDto? table;
+    private DatabaseUsageDto? usage;
+    private DbRowPageDto rowsPage = new([], 0, 0, PageSize);
+    private IReadOnlyList<DatabaseConnectionDto> connections = [];
+    private string tab = TabData;
+    private bool notFound, justCreated;
+
+    // Edição de registros
+    private bool adding;
+    private Guid? editingId, confirmDeleteRow;
+    private Dictionary<string, string?> draft = [];
+    private string? rowError;
+    private string search = "";
+    private bool showFake;
+    private string? fakeMessage;
+
+    // Configurações
+    private string renameTo = "", confirmName = "";
+    private string? redescribe, configMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        justCreated = Nova == 1;
+        userId = (await AuthenticationState).User.GetUserId();
+        table = await Db.GetTableAsync(userId, Id);
+        if (table is null)
+        {
+            notFound = true;
+            return;
+        }
+        usage = await Db.GetUsageAsync(userId);
+        connections = await Db.ListConnectionsAsync(userId);
+        ResetConfig();
+        await LoadRowsAsync(0);
+    }
+
+    private IEnumerable<(DbRowDto Row, int Number)> VisibleRows
+    {
+        get
+        {
+            var numbered = rowsPage.Rows.Select((r, i) => (r, rowsPage.Offset + i + 1));
+            if (string.IsNullOrWhiteSpace(search)) return numbered;
+            return numbered.Where(x => x.r.Values.Values.Any(v => Format.DbValue(v).Contains(search.Trim(), StringComparison.OrdinalIgnoreCase)));
+        }
+    }
+
+    private async Task LoadRowsAsync(int offset)
+    {
+        rowsPage = await Db.ListRowsAsync(userId, Id, Math.Max(0, offset), PageSize);
+    }
+
+    private async Task RefreshTableAsync() => table = await Db.GetTableAsync(userId, Id) ?? table;
+
+    private void StartNew()
+    {
+        CancelEdit();
+        adding = true;
+        draft = [];
+    }
+
+    private void StartEdit(DbRowDto row)
+    {
+        CancelEdit();
+        editingId = row.Id;
+        draft = table!.Columns.ToDictionary(c => c.Id, c => DbValues.ToText(row.Values.GetValueOrDefault(c.Id)));
+    }
+
+    private void CancelEdit()
+    {
+        adding = false;
+        editingId = null;
+        rowError = null;
+        draft = [];
+    }
+
+    private async Task SaveNewAsync()
+    {
+        var values = table!.Columns.ToDictionary(c => c.Id, c => draft.GetValueOrDefault(c.Id));
+        var result = await Db.InsertRowAsync(userId, Id, values);
+        if (!result.Ok)
+        {
+            rowError = result.Error;
+            return;
+        }
+        CancelEdit();
+        await RefreshTableAsync();
+        // Vai para a última página, onde o novo registro aparece.
+        await LoadRowsAsync((table!.RowCount - 1) / PageSize * PageSize);
+    }
+
+    private async Task SaveEditAsync()
+    {
+        var result = await Db.UpdateRowAsync(userId, Id, editingId!.Value, draft);
+        if (!result.Ok)
+        {
+            rowError = result.Error;
+            return;
+        }
+        CancelEdit();
+        await LoadRowsAsync(rowsPage.Offset);
+    }
+
+    private async Task DeleteRowAsync(Guid rowId)
+    {
+        await Db.DeleteRowAsync(userId, Id, rowId);
+        confirmDeleteRow = null;
+        await RefreshTableAsync();
+        await LoadRowsAsync(rowsPage.Offset >= table!.RowCount && rowsPage.Offset > 0 ? rowsPage.Offset - PageSize : rowsPage.Offset);
+    }
+
+    private async Task OnFakeGeneratedAsync(int created)
+    {
+        showFake = false;
+        fakeMessage = $"✓ {created} registro(s) de teste criados.";
+        CancelEdit();
+        await RefreshTableAsync();
+        await LoadRowsAsync(0);
+    }
+
+    private async Task OnTableChangedAsync(DbTableDto updated)
+    {
+        table = updated;
+        await LoadRowsAsync(rowsPage.Offset);
+    }
+
+    private void ResetConfig()
+    {
+        renameTo = table!.Name;
+        redescribe = table.Description;
+    }
+
+    private async Task RenameAsync()
+    {
+        var result = await Db.UpdateTableAsync(userId, Id, DbTable.Slugify(renameTo), redescribe);
+        if (result.Ok)
+        {
+            table = result.Value;
+            ResetConfig();
+            configMessage = "✓ Salvo.";
+        }
+        else configMessage = "⚠ " + result.Error;
+    }
+
+    private async Task DeleteTableAsync()
+    {
+        if (confirmName != table?.Name) return;
+        await Db.DeleteTableAsync(userId, Id);
+        Navigation.NavigateTo("/database");
+    }
+
+    private RenderFragment ErrorRow() => __builder =>
+    {
+        @if (rowError is not null)
+        {
+            <tr class="bg-brand-50/40 dark:bg-brand-500/5">
+                <td colspan="@(table!.Columns.Count + 3)" class="px-4 pb-3 text-xs text-gray-700 dark:text-gray-300">⚠ @rowError</td>
+            </tr>
+        }
+    };
+
+    private RenderFragment RowActions(Func<Task> save, Action cancel) => __builder =>
+    {
+        <span class="flex items-center gap-1.5">
+            <button type="button" @onclick="save" class="rounded-md bg-brand-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-600">Salvar</button>
+            <button type="button" @onclick="cancel" class="px-1.5 text-xs font-medium text-gray-500 hover:text-gray-700 dark:text-gray-400">Cancelar</button>
+        </span>
+    };
+
+    private static RenderFragment Cell(DbColumnDto column, object? value) => __builder =>
+    {
+        if (value is null)
+        {
+            <span class="text-gray-300 dark:text-gray-600">—</span>
+        }
+        else if (value is bool b)
+        {
+            <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium @(b ? "bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400" : "bg-gray-100 text-gray-500 dark:bg-white/5 dark:text-gray-400")">
+                @(b ? "✓ Sim" : "✕ Não")
+            </span>
+        }
+        else if (column.Type == DbColumnType.Number)
+        {
+            <span class="font-mono tabular-nums">@Format.DbValue(value)</span>
+        }
+        else
+        {
+            <span title="@Format.DbValue(value)">@Format.DbValue(value)</span>
+        }
+    };
+}

@@ -1,6 +1,12 @@
+---
+tags: [entrega, login, front-end]
+entrega: 2
+data: 2026-12-05
+status: concluída
+---
 # Guia de Atualizações 2: Login com GitHub, Landing e Área Logada
 
-> Continuação do `ESTUDO.md` (que cobre banco, DI e migrations).
+> Continuação da [[Entrega 1 - Banco e Backend]] (que cobre banco, DI e migrations).
 > Aqui está **tudo o que mudou** nesta etapa, por quê, e como as peças se conectam.
 > Leia com o código aberto ao lado: cada seção aponta o arquivo real.
 
@@ -140,7 +146,7 @@ var user = await userSync.SyncGitHubUserAsync(gitHubId, login, displayName, emai
 ```
 
 - Aqui **não dá para usar injeção pelo construtor** (é um evento estático), então pegamos o serviço da
-  requisição atual com `RequestServices`. É a exceção à regra "sempre pelo construtor" do `ESTUDO.md`.
+  requisição atual com `RequestServices`. É a exceção à regra "sempre pelo construtor" da [[Entrega 1 - Banco e Backend]].
 - Depois a identidade do GitHub é **trocada** por uma nossa, só com o que o OlimposHub usa:
 
 | Claim | Valor | Para quê |
@@ -447,7 +453,7 @@ o CSS agora esconde o contorno) e o bloco de código da landing, que podia alarg
 - [ ] Configurar o OAuth App do GitHub e fazer o primeiro login real (seção 8).
 - [ ] Apagar a pasta `build/` (template original, não é mais usada).
 - [ ] Commit desta etapa.
-- [ ] `user_logins` (multi-provedor), decidido em `docs/IDEIAS.md`.
+- [ ] `user_logins` (multi-provedor), decidido em [[Ideias e Decisões]]. Próxima: [[Entrega 3 - Argos v1]].
 - [ ] MongoDB + tela de **Projetos** do Argos (hoje aparece "em breve" na sidebar).
 - [ ] Endpoints do Argos na `OlimposHub.Api` (`started` → `executionId` → `succeeded`/`failed`).
 - [ ] Dockerfile da Web (vai precisar de um estágio com Node para gerar o CSS) + proxy com HTTPS na VPS.

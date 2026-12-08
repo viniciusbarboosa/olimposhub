@@ -1,0 +1,43 @@
+@* Ícone + rótulo de cada tipo de campo (sempre com texto disponível; nunca só o ícone). *@
+@using OlimposHub.Domain.Argos.Database
+
+<span class="inline-flex shrink-0 items-center justify-center rounded-md font-mono text-[10px] font-semibold @Tone @(Small ? "size-5" : "size-7")" title="@Label(Type)" aria-label="@Label(Type)">
+    @Glyph(Type)
+</span>
+
+@code {
+    [Parameter, EditorRequired] public DbColumnType Type { get; set; }
+    [Parameter] public bool Small { get; set; }
+
+    public static string Label(DbColumnType type) => type switch
+    {
+        DbColumnType.Text => "Texto",
+        DbColumnType.Number => "Número",
+        DbColumnType.Boolean => "Sim/Não",
+        DbColumnType.Date => "Data",
+        DbColumnType.Email => "E-mail",
+        _ => type.ToString(),
+    };
+
+    public static string Hint(DbColumnType type) => type switch
+    {
+        DbColumnType.Text => "Nomes, descrições, qualquer texto",
+        DbColumnType.Number => "Idade, preço, quantidade (aceita decimais)",
+        DbColumnType.Boolean => "Verdadeiro ou falso: ativo, pago, concluído",
+        DbColumnType.Date => "Dia do calendário (AAAA-MM-DD)",
+        DbColumnType.Email => "Endereço de e-mail validado",
+        _ => "",
+    };
+
+    private static string Glyph(DbColumnType type) => type switch
+    {
+        DbColumnType.Text => "Aa",
+        DbColumnType.Number => "12",
+        DbColumnType.Boolean => "✓",
+        DbColumnType.Date => "31",
+        DbColumnType.Email => "@",
+        _ => "?",
+    };
+
+    private string Tone => "bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300";
+}

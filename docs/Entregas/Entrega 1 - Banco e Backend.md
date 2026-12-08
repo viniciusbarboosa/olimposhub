@@ -1,3 +1,9 @@
+---
+tags: [entrega, backend, banco]
+entrega: 1
+data: 2026-12-04
+status: concluída
+---
 # Guia de Estudo — Backend do OlimposHub (até o momento)
 
 > Objetivo: entender **como as peças se conectam** desde o `dotnet run` até uma linha gravada no Postgres.
@@ -246,7 +252,7 @@ docker exec olimpos-postgres psql -U postgres -d olimposhub -c "\d user_profiles
 
 - Os documentos do Mongo guardam o `UserId` (o `Guid` de `user_profiles.Id`) para saber de quem são.
 - **Não existe FK entre bancos**: ao excluir um usuário, o código precisa apagar os dados dele no Mongo.
-- Ideias e decisões em aberto: `docs/IDEIAS.md`. Regras do projeto: `CLAUDE.MD`.
+- Ideias e decisões em aberto: [[Ideias e Decisões]]. Regras do projeto: `CLAUDE.MD` (raiz do repositório). Próxima: [[Entrega 2 - Login e Área Logada]].
 
 ---
 

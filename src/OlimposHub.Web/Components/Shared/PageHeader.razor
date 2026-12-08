@@ -7,6 +7,12 @@
                 @ParentText
             </a>
         }
+        @if (Eyebrow is not null)
+        {
+            <p class="mb-1 flex items-center gap-1.5 text-xs font-semibold tracking-wider text-brand-600 uppercase dark:text-brand-400">
+                <ArgosMark Size="sm" Class="size-4! rounded! [&_svg]:size-3!" /> @Eyebrow
+            </p>
+        }
         <h1 class="truncate text-xl font-semibold text-gray-800 dark:text-white/90">@Title</h1>
         @if (!string.IsNullOrEmpty(Subtitle))
         {
@@ -22,6 +28,9 @@
 @code {
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter] public string? Subtitle { get; set; }
+
+    /// <summary>Linha pequena acima do título indicando o produto/área (ex.: "Argos · Database").</summary>
+    [Parameter] public string? Eyebrow { get; set; }
     [Parameter] public string? ParentText { get; set; }
     [Parameter] public string? ParentHref { get; set; }
     [Parameter] public RenderFragment? Actions { get; set; }

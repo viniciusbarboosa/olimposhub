@@ -27,3 +27,10 @@ Thumbs.db
 
 # Tailwind: CSS gerado no build (fonte em src/OlimposHub.Web/Styles/app.css)
 src/OlimposHub.Web/wwwroot/css/app.css
+
+# Obsidian: o cofre é a pasta docs/. Versiona a configuração, mas não o estado da janela (muda a cada clique).
+docs/.obsidian/workspace*.json
+docs/.obsidian/cache
+docs/.trash/
+# Cofre aberto por engano na raiz do repositório
+/.obsidian/
