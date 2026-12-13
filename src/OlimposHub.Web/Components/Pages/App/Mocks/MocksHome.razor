@@ -1,0 +1,207 @@
+@page "/mocks"
+@inject IArgosMocksService Mocks
+@inject ArgosOptions ArgosOptions
+
+<PageTitle>Mocks | Argos</PageTitle>
+
+<PageHeader Eyebrow="Argos · Mocks" Title="Mocks de API"
+            Subtitle="Crie endpoints falsos com a resposta que quiser. Seu front funciona antes do backend ficar pronto.">
+    <Actions>
+        @if (overview?.CanCreate == false)
+        {
+            <span class="text-sm text-gray-500 dark:text-gray-400">Limite de endpoints do plano atingido</span>
+            <span class="cursor-not-allowed rounded-lg bg-gray-200 px-4 py-2.5 text-sm font-medium text-gray-500 dark:bg-gray-800" aria-disabled="true">Novo endpoint</span>
+        }
+        else
+        {
+            <a href="/mocks/novo" class="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600">
+                <svg class="size-4" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+                Novo endpoint
+            </a>
+        }
+    </Actions>
+</PageHeader>
+
+@if (overview is null || endpoints is null)
+{
+    <p class="py-20 text-center text-sm text-gray-400">Carregando…</p>
+}
+else
+{
+    <div class="mb-6 grid gap-4 lg:grid-cols-3">
+        @* Endereço público *@
+        <div class="rounded-2xl border border-gray-200 bg-white p-5 lg:col-span-2 dark:border-gray-800 dark:bg-white/3">
+            <div class="mb-2 flex items-baseline justify-between gap-2">
+                <p class="text-sm text-gray-500 dark:text-gray-400">Seu endereço de mocks</p>
+                @if (!confirmRegenerate)
+                {
+                    <button type="button" @onclick="() => confirmRegenerate = true" class="text-xs font-medium text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200">Gerar novo endereço</button>
+                }
+            </div>
+            <div class="flex items-center gap-2">
+                <code class="min-w-0 flex-1 truncate rounded-lg bg-gray-950 px-3 py-2.5 text-sm text-gray-200">@BaseUrl</code>
+                <CopyButton Text="@BaseUrl" />
+            </div>
+            @if (confirmRegenerate)
+            {
+                <div class="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-gray-100 p-3 text-sm text-gray-700 dark:bg-white/5 dark:text-gray-300">
+                    <span class="flex-1">⚠ O endereço atual para de responder na hora. Use se ele vazou ou se quer começar do zero.</span>
+                    <button type="button" @onclick="RegenerateAsync" class="rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-medium text-white dark:bg-white dark:text-gray-900">Trocar endereço</button>
+                    <button type="button" @onclick="() => confirmRegenerate = false" class="text-xs font-medium text-gray-500">Cancelar</button>
+                </div>
+            }
+            else
+            {
+                <p class="mt-2 text-xs text-gray-400">Sem chave: quem tem a URL consegue chamar. Não coloque dados reais nas respostas.</p>
+            }
+        </div>
+
+        @* Uso *@
+        <div class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
+            <div class="mb-2 flex items-baseline justify-between">
+                <p class="text-sm text-gray-500 dark:text-gray-400">Endpoints · plano @overview.PlanName</p>
+                <p class="text-xs text-gray-400">@(overview.CanCreate ? $"{overview.MaxEndpoints - overview.Endpoints} disponível(is)" : "⚠ limite atingido")</p>
+            </div>
+            <p class="mb-3 text-2xl font-semibold text-gray-800 dark:text-white/90">@overview.Endpoints <span class="text-base font-normal text-gray-400">/ @overview.MaxEndpoints</span></p>
+            <div class="mb-3 h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800" role="progressbar" aria-valuenow="@overview.Endpoints" aria-valuemax="@overview.MaxEndpoints" aria-label="Endpoints">
+                <div class="h-full rounded-full bg-brand-500" style="width:@ChartMath.Pct(overview.Endpoints, overview.MaxEndpoints)%"></div>
+            </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400">Até @overview.MaxScenarios respostas por endpoint, atraso de até @MockUi.Delay(overview.MaxDelayMs) e corpo de @(overview.MaxBodyBytes / 1024) KB.</p>
+        </div>
+    </div>
+
+    @if (endpoints.Count == 0)
+    {
+        <div class="rounded-2xl border border-dashed border-gray-300 bg-white p-8 lg:p-10 dark:border-gray-700 dark:bg-white/3">
+            <div class="mx-auto max-w-2xl text-center">
+                <ArgosMark Size="lg" Class="mx-auto mb-5" />
+                <h2 class="mb-2 text-xl font-semibold text-gray-800 dark:text-white/90">Sua primeira API falsa em 3 passos</h2>
+                <p class="mb-8 text-sm text-gray-500 dark:text-gray-400">Para testar o front, fazer protótipos ou simular erros e lentidão, sem escrever backend.</p>
+                <ol class="mb-8 grid gap-4 text-left sm:grid-cols-3">
+                    @Step(1, "Escolha método e caminho", "Ex.: GET /usuarios/:id")
+                    @Step(2, "Monte as respostas", "Status, JSON e atraso")
+                    @Step(3, "Chame do seu app", "Com fetch, axios ou curl")
+                </ol>
+                <a href="/mocks/novo" class="inline-flex rounded-lg bg-brand-500 px-5 py-3 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600">Criar meu primeiro endpoint</a>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3">
+            <div class="custom-scrollbar overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead class="border-b border-gray-100 text-xs text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                        <tr>
+                            <th class="px-5 py-3 font-medium">Endpoint</th>
+                            <th class="px-3 py-3 font-medium">Resposta padrão</th>
+                            <th class="px-3 py-3 font-medium">Outras respostas</th>
+                            <th class="px-3 py-3 font-medium">Instabilidade</th>
+                            <th class="px-3 py-3 text-right font-medium">Chamadas</th>
+                            <th class="px-5 py-3"><span class="sr-only">Ações</span></th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+                        @foreach (var e in endpoints)
+                        {
+                            var active = e.Active;
+                            <tr class="group hover:bg-gray-50 dark:hover:bg-white/2">
+                                <td class="px-5 py-3">
+                                    <a href="/mocks/@e.Id" class="flex items-center gap-3">
+                                        <MethodBadge Method="@e.Method" />
+                                        <span class="min-w-0">
+                                            <span class="block truncate font-mono text-sm font-medium text-gray-800 group-hover:text-brand-500 dark:text-white/90">@e.Path</span>
+                                            @if (e.Name != $"{e.Method} {e.Path}")
+                                            {
+                                                <span class="block truncate text-xs text-gray-500 dark:text-gray-400">@e.Name</span>
+                                            }
+                                        </span>
+                                    </a>
+                                </td>
+                                <td class="px-3 py-3">
+                                    @if (active is not null)
+                                    {
+                                        <span class="flex flex-wrap items-center gap-2">
+                                            <StatusPill Status="active.StatusCode" />
+                                            @if (active.DelayMs > 0)
+                                            {
+                                                <span class="text-xs text-gray-500 dark:text-gray-400">⏱ @MockUi.Delay(active.DelayMs)</span>
+                                            }
+                                        </span>
+                                    }
+                                </td>
+                                <td class="px-3 py-3">
+                                    <span class="flex flex-wrap gap-1">
+                                        @foreach (var s in e.Scenarios.Where(s => s.Id != e.ActiveScenarioId))
+                                        {
+                                            <span title="@s.Name"><StatusPill Status="s.StatusCode" Compact /></span>
+                                        }
+                                        @if (e.Scenarios.Count == 1)
+                                        {
+                                            <span class="text-xs text-gray-400">—</span>
+                                        }
+                                    </span>
+                                </td>
+                                <td class="px-3 py-3 text-xs text-gray-600 dark:text-gray-400">
+                                    @if (e.Failure is { } failure)
+                                    {
+                                        <span>@e.FailureRate% → @failure.StatusCode</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-gray-400">desligada</span>
+                                    }
+                                </td>
+                                <td class="px-3 py-3 text-right whitespace-nowrap">
+                                    <span class="font-medium text-gray-800 dark:text-white/90">@Format.Number((int)Math.Min(e.CallCount, int.MaxValue))</span>
+                                    <span class="block text-xs text-gray-400">@(e.LastCalledAt is { } last ? Format.Ago(last) : "nunca")</span>
+                                </td>
+                                <td class="px-5 py-3 text-right">
+                                    <CopyButton Text="@(BaseUrl + MockPath.Example(e.Path))" Label="URL" />
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <p class="mt-3 text-xs text-gray-400">
+            Dica: para ver a tela de erro do seu app, adicione <code>?@MockRuntime.ScenarioQuery=nome</code> na URL (ou o header <code>@MockRuntime.ScenarioHeader</code>) e force qualquer resposta.
+        </p>
+    }
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthenticationState { get; set; } = default!;
+
+    private Guid userId;
+    private MocksOverviewDto? overview;
+    private IReadOnlyList<MockEndpointDto>? endpoints;
+    private bool confirmRegenerate;
+
+    private string BaseUrl => MockRuntime.BaseUrl(ArgosOptions.PublicApiUrl, overview!.Slug);
+
+    protected override async Task OnInitializedAsync()
+    {
+        userId = (await AuthenticationState).User.GetUserId();
+        overview = await Mocks.GetOverviewAsync(userId);
+        endpoints = await Mocks.ListAsync(userId);
+    }
+
+    private async Task RegenerateAsync()
+    {
+        await Mocks.RegenerateSlugAsync(userId);
+        overview = await Mocks.GetOverviewAsync(userId);
+        confirmRegenerate = false;
+    }
+
+    private static RenderFragment Step(int number, string title, string text) => __builder =>
+    {
+        <li class="rounded-xl border border-gray-200 p-4 dark:border-gray-800">
+            <span class="mb-3 flex size-7 items-center justify-center rounded-full bg-brand-500 text-xs font-semibold text-white">@number</span>
+            <p class="text-sm font-medium text-gray-800 dark:text-white/90">@title</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400">@text</p>
+        </li>
+    };
+}

@@ -13,7 +13,11 @@ public sealed record PlanLimits(
     int MaxDbTables,
     int MaxDbRowsPerTable,
     int MaxDbColumnsPerTable,
-    int MaxDbConnections)
+    int MaxDbConnections,
+    int MaxMockEndpoints,
+    int MaxMockScenariosPerEndpoint,
+    int MaxMockDelayMs,
+    int MaxMockBodyBytes)
 {
     public static readonly PlanLimits Free = new(
         Name: "Free",
@@ -25,5 +29,10 @@ public sealed record PlanLimits(
         MaxDbTables: 3,
         MaxDbRowsPerTable: 50,
         MaxDbColumnsPerTable: 12,
-        MaxDbConnections: 2);
+        MaxDbConnections: 2,
+        // Argos Mocks (atraso baixo de propósito: segura a conexão aberta enquanto espera)
+        MaxMockEndpoints: 10,
+        MaxMockScenariosPerEndpoint: 5,
+        MaxMockDelayMs: 3_000,
+        MaxMockBodyBytes: 16 * 1024);
 }

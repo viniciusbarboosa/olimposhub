@@ -1,0 +1,497 @@
+@page "/mocks/novo"
+@page "/mocks/{Id:guid}"
+@inject IArgosMocksService Mocks
+@inject ArgosOptions ArgosOptions
+@inject NavigationManager Navigation
+
+<PageTitle>@(IsNew ? "Novo endpoint" : "Editar endpoint") | Argos</PageTitle>
+
+<PageHeader Eyebrow="Argos · Mocks" Title="@(IsNew ? "Novo endpoint" : $"{method} {DisplayPath}")"
+            Subtitle="@(IsNew ? "Escolha o caminho e monte as respostas. Dá para testar antes de salvar." : null)"
+            ParentText="Mocks" ParentHref="/mocks" />
+
+@if (overview is null || (!IsNew && !loaded))
+{
+    <p class="py-20 text-center text-sm text-gray-400">Carregando…</p>
+}
+else if (!IsNew && notFound)
+{
+    <div class="max-w-2xl rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">
+        <p class="mb-3 text-sm text-gray-600 dark:text-gray-400">Endpoint não encontrado (pode ter sido apagado).</p>
+        <a href="/mocks" class="text-sm font-medium text-brand-500 hover:text-brand-600">Ver meus mocks</a>
+    </div>
+}
+else if (IsNew && !overview.CanCreate)
+{
+    <div class="max-w-2xl rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">
+        <h2 class="mb-2 text-lg font-semibold text-gray-800 dark:text-white/90">⚠ Limite de endpoints atingido</h2>
+        <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">O plano @overview.PlanName permite @overview.MaxEndpoints endpoints. Apague um que não usa mais.</p>
+        <a href="/mocks" class="text-sm font-medium text-brand-500 hover:text-brand-600">Ver meus mocks</a>
+    </div>
+}
+else
+{
+    <div class="grid gap-6 xl:grid-cols-5">
+        <div class="space-y-6 xl:col-span-3">
+            @if (IsNew)
+            {
+                <section class="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
+                    <h2 class="mb-1 text-base font-semibold text-gray-800 dark:text-white/90">Começar com um modelo <span class="font-normal text-gray-400">(opcional)</span></h2>
+                    <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">Cada modelo já vem com uma resposta de erro para você testar.</p>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        @foreach (var template in templates)
+                        {
+                            <button type="button" @onclick="() => Apply(template)"
+                                    class="flex items-start gap-3 rounded-xl border border-gray-200 p-3 text-left transition hover:border-brand-300 hover:bg-brand-50/40 dark:border-gray-700 dark:hover:border-brand-700 dark:hover:bg-brand-500/5">
+                                <span class="text-lg" aria-hidden="true">@template.Emoji</span>
+                                <span class="min-w-0">
+                                    <span class="block text-sm font-semibold text-gray-800 dark:text-white/90">@template.Title</span>
+                                    <span class="block font-mono text-xs text-gray-500 dark:text-gray-400">@template.Method @template.Path</span>
+                                </span>
+                            </button>
+                        }
+                    </div>
+                </section>
+            }
+
+            @* Rota *@
+            <section class="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
+                <h2 class="mb-4 text-base font-semibold text-gray-800 dark:text-white/90">Rota</h2>
+
+                <p class="mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-400" id="method-label">Método</p>
+                <div class="mb-5 flex flex-wrap gap-2" role="radiogroup" aria-labelledby="method-label">
+                    @foreach (var m in MockEndpoint.Methods)
+                    {
+                        <button type="button" role="radio" aria-checked="@(method == m)" @onclick="() => method = m"
+                                class="rounded-lg border px-3 py-2 font-mono text-xs font-semibold transition @(method == m ? "border-brand-500 bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400" : "border-gray-300 text-gray-600 hover:border-gray-400 dark:border-gray-700 dark:text-gray-400")">@m</button>
+                    }
+                </div>
+
+                <label for="mock-path" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">Caminho <span class="text-gray-400">*</span></label>
+                <div class="flex items-stretch overflow-hidden rounded-lg border border-gray-300 shadow-theme-xs focus-within:border-brand-300 focus-within:ring-3 focus-within:ring-brand-500/10 dark:border-gray-700">
+                    <span class="hidden max-w-64 items-center truncate border-e border-gray-200 bg-gray-50 px-3 font-mono text-xs text-gray-400 sm:flex dark:border-gray-700 dark:bg-white/5" title="@BaseUrl">…/@overview.Slug</span>
+                    <input id="mock-path" @bind="path" @bind:event="oninput" maxlength="200" placeholder="/usuarios/:id"
+                           class="h-11 min-w-0 flex-1 bg-transparent px-3 font-mono text-sm text-gray-800 placeholder:text-gray-400 focus:outline-hidden dark:bg-gray-900 dark:text-white/90" />
+                </div>
+                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    @if (pathError is not null)
+                    {
+                        <span>⚠ @pathError</span>
+                    }
+                    else
+                    {
+                        <span>Use <code>:nome</code> para uma parte que muda (ex.: <code>/usuarios/:id</code> responde a /usuarios/1, /usuarios/42…).</span>
+                        @if (Params.Count > 0)
+                        {
+                            <span> Parâmetros: @foreach (var p in Params) { <code class="me-1 text-gray-800 dark:text-gray-200">@("{{params." + p + "}}")</code> }</span>
+                        }
+                    }
+                </p>
+
+                <div class="mt-5 grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="mock-name" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">Nome <span class="font-normal text-gray-400">(opcional)</span></label>
+                        <input id="mock-name" @bind="name" maxlength="60" placeholder="Ex.: Detalhe do usuário"
+                               class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" />
+                    </div>
+                    <div>
+                        <label for="mock-desc" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">Descrição <span class="font-normal text-gray-400">(opcional)</span></label>
+                        <input id="mock-desc" @bind="description" maxlength="200" placeholder="Para que serve?"
+                               class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" />
+                    </div>
+                </div>
+            </section>
+
+            @* Respostas *@
+            <section class="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
+                <div class="mb-1 flex items-baseline justify-between">
+                    <h2 class="text-base font-semibold text-gray-800 dark:text-white/90">Respostas</h2>
+                    <span class="text-xs text-gray-400">@scenarios.Count / @overview.MaxScenarios</span>
+                </div>
+                <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
+                    A marcada como <b>padrão</b> é a que o app recebe. As outras servem para testar erros (forçando pelo nome) ou para a instabilidade.
+                </p>
+
+                <div class="space-y-4">
+                    @foreach (var s in scenarios)
+                    {
+                        var scenario = s;
+                        var isDefault = activeId == scenario.Id;
+                        var bodyError = BodyError(scenario);
+                        <div class="rounded-xl border p-4 @(isDefault ? "border-brand-300 dark:border-brand-700" : "border-gray-200 dark:border-gray-700")">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <label class="flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium @(isDefault ? "bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400" : "text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5")">
+                                    <input type="radio" name="default-scenario" checked="@isDefault" @onchange="() => SetDefault(scenario.Id)" class="size-3.5 accent-brand-500" />
+                                    Padrão
+                                </label>
+                                <input @bind="scenario.Name" aria-label="Nome da resposta" maxlength="40" placeholder="Nome (ex.: Sucesso)"
+                                       class="h-9 min-w-32 flex-1 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" />
+                                <div class="flex items-center gap-1.5">
+                                    <label for="status-@scenario.Id" class="text-xs text-gray-500 dark:text-gray-400">Status</label>
+                                    <input id="status-@scenario.Id" type="number" min="200" max="599" list="status-codes" @bind="scenario.StatusCode" @bind:event="oninput"
+                                           class="h-9 w-20 rounded-lg border border-gray-300 bg-transparent px-2 font-mono text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" />
+                                </div>
+                                <StatusPill Status="scenario.StatusCode" />
+                                <button type="button" @onclick="() => Remove(scenario)" disabled="@(scenarios.Count == 1)" aria-label="Remover resposta @scenario.Name"
+                                        class="ms-auto flex size-9 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-30 dark:hover:bg-white/5">
+                                    <svg class="size-4" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+                                </button>
+                            </div>
+
+                            @if (MockScenario.StatusForbidsBody(scenario.StatusCode))
+                            {
+                                <p class="mt-3 rounded-lg border border-dashed border-gray-300 p-3 text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">
+                                    O status @scenario.StatusCode responde sem corpo.
+                                    @if (!string.IsNullOrWhiteSpace(scenario.Body))
+                                    {
+                                        <button type="button" class="ms-1 font-medium text-brand-500" @onclick="() => scenario.Body = null">Apagar o JSON guardado</button>
+                                    }
+                                </p>
+                            }
+                            else
+                            {
+                                <div class="mt-3">
+                                    <div class="mb-1 flex items-center justify-between gap-2">
+                                        <label for="body-@scenario.Id" class="text-xs font-medium text-gray-500 dark:text-gray-400">Corpo (JSON)</label>
+                                        <span class="flex items-center gap-3 text-xs">
+                                            <span class="@(bodyError is null ? "text-gray-400" : "text-gray-700 dark:text-gray-300")">@(bodyError is null ? (string.IsNullOrWhiteSpace(scenario.Body) ? "vazio" : "✓ JSON válido") : "⚠ " + bodyError)</span>
+                                            <button type="button" @onclick="() => scenario.Body = MockRuntime.Pretty(scenario.Body)" class="font-medium text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200">Formatar</button>
+                                        </span>
+                                    </div>
+                                    <textarea id="body-@scenario.Id" @bind="scenario.Body" @bind:event="oninput" rows="@Rows(scenario.Body)" spellcheck="false" placeholder='{ "ok": true }'
+                                              class="custom-scrollbar w-full rounded-lg border bg-gray-950 p-3 font-mono text-xs leading-5 text-gray-200 placeholder:text-gray-500 focus:outline-hidden @(bodyError is null ? "border-gray-800 focus:border-brand-500" : "border-status-failed/60")"></textarea>
+                                </div>
+                            }
+
+                            <div class="mt-3 flex flex-wrap items-center gap-3">
+                                <label for="delay-@scenario.Id" class="text-xs font-medium text-gray-500 dark:text-gray-400">Atraso</label>
+                                <input id="delay-@scenario.Id" type="range" min="0" max="@overview.MaxDelayMs" step="100" @bind="scenario.DelayMs" @bind:event="oninput"
+                                       class="min-w-32 flex-1 accent-brand-500" aria-valuetext="@MockUi.Delay(scenario.DelayMs)" />
+                                <span class="w-20 text-right font-mono text-xs text-gray-700 dark:text-gray-300">@MockUi.Delay(scenario.DelayMs)</span>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                @if (scenarios.Count < overview.MaxScenarios)
+                {
+                    <div class="mt-4">
+                        <p class="mb-2 text-xs font-medium text-gray-500 dark:text-gray-400">+ Adicionar resposta</p>
+                        <div class="flex flex-wrap gap-2">
+                            @foreach (var preset in MockUi.Presets)
+                            {
+                                <button type="button" @onclick="() => AddPreset(preset)"
+                                        class="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-gray-300 px-2.5 py-1.5 text-xs text-gray-600 transition hover:border-brand-300 hover:text-brand-500 dark:border-gray-700 dark:text-gray-400">
+                                    <span class="font-mono font-semibold">@preset.Status</span> @preset.Name
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
+                <datalist id="status-codes">
+                    @foreach (var statusCode in new[] { 200, 201, 202, 204, 400, 401, 403, 404, 409, 422, 429, 500, 502, 503, 504 })
+                    {
+                        <option value="@statusCode">@MockUi.Reason(statusCode)</option>
+                    }
+                </datalist>
+            </section>
+
+            @* Instabilidade *@
+            <section class="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
+                <h2 class="mb-1 text-base font-semibold text-gray-800 dark:text-white/90">Instabilidade <span class="font-normal text-gray-400">(erro aleatório)</span></h2>
+                <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">Faz parte das chamadas falharem sozinhas, como uma API real em dia ruim. Bom para testar "tentar de novo" e mensagens de erro.</p>
+                <div class="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Porcentagem de falhas">
+                    @foreach (var rate in new[] { 0, 10, 25, 50 })
+                    {
+                        <button type="button" role="radio" aria-checked="@(failureRate == rate)" @onclick="() => SetFailureRate(rate)"
+                                class="rounded-lg border px-3 py-2 text-xs font-medium transition @(failureRate == rate ? "border-brand-500 bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400" : "border-gray-300 text-gray-600 hover:border-gray-400 dark:border-gray-700 dark:text-gray-400")">@(rate == 0 ? "Desligada" : $"{rate}% das chamadas")</button>
+                    }
+                </div>
+                @if (failureRate > 0)
+                {
+                    var options = scenarios.Where(s => s.Id != activeId).ToList();
+                    <div class="mt-4">
+                        @if (options.Count == 0)
+                        {
+                            <p class="rounded-lg bg-gray-100 p-3 text-sm text-gray-700 dark:bg-white/5 dark:text-gray-300">
+                                Adicione uma resposta de erro (ex.: <button type="button" class="font-medium text-brand-500" @onclick="AddServerError">500 Erro no servidor</button>) para usar aqui.
+                            </p>
+                        }
+                        else
+                        {
+                            <label for="failure-scenario" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">Nas falhas, responder</label>
+                            <select id="failure-scenario" @bind="failureId"
+                                    class="h-11 w-full max-w-sm rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90">
+                                @foreach (var s in options)
+                                {
+                                    <option value="@s.Id">@s.Name (@s.StatusCode)</option>
+                                }
+                            </select>
+                        }
+                    </div>
+                }
+            </section>
+
+            @if (error is not null)
+            {
+                <p class="rounded-lg bg-gray-100 p-3 text-sm text-gray-700 dark:bg-white/5 dark:text-gray-300" role="alert">⚠ @error</p>
+            }
+            @if (savedMessage is not null)
+            {
+                <p class="rounded-lg bg-status-succeeded/10 p-3 text-sm text-gray-700 ring-1 ring-status-succeeded/30 dark:text-gray-300" role="status">✓ @savedMessage</p>
+            }
+
+            <div class="flex flex-wrap items-center gap-3">
+                <button type="button" @onclick="SaveAsync" disabled="@saving"
+                        class="rounded-lg bg-brand-500 px-5 py-3 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600 disabled:opacity-60">
+                    @(saving ? "Salvando…" : IsNew ? "Criar endpoint" : "Salvar alterações")
+                </button>
+                <a href="/mocks" class="px-3 py-3 text-sm font-medium text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200">@(IsNew ? "Cancelar" : "Voltar")</a>
+
+                @if (!IsNew)
+                {
+                    <span class="ms-auto flex items-center gap-2">
+                        @if (confirmDelete)
+                        {
+                            <span class="text-sm text-gray-600 dark:text-gray-400">Apagar este endpoint?</span>
+                            <button type="button" @onclick="DeleteAsync" class="rounded-lg bg-gray-900 px-3 py-2 text-sm font-medium text-white dark:bg-white dark:text-gray-900">Sim, apagar</button>
+                            <button type="button" @onclick="() => confirmDelete = false" class="px-2 text-sm text-gray-500">Não</button>
+                        }
+                        else
+                        {
+                            <button type="button" @onclick="() => confirmDelete = true" class="rounded-lg px-3 py-2 text-sm font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-white/5">Apagar endpoint</button>
+                        }
+                    </span>
+                }
+            </div>
+        </div>
+
+        <aside class="space-y-6 xl:col-span-2">
+            <div class="sticky top-24 space-y-6">
+                <MockTester Endpoint="Draft()" BaseUrl="@BaseUrl" MaxDelayMs="overview.MaxDelayMs" Saved="@(!IsNew && !dirtyPath)" />
+
+                <div class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
+                    <p class="mb-3 text-xs font-semibold tracking-wider text-gray-400 uppercase">Respostas dinâmicas</p>
+                    <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">Use estes marcadores no JSON. Entre aspas para texto (<code>"{{body.nome}}"</code>), sem aspas para número (<code>{{params.id}}</code>).</p>
+                    <ul class="space-y-1.5 text-xs">
+                        @foreach (var (marker, meaning) in MockRuntime.Markers)
+                        {
+                            <li class="flex items-baseline justify-between gap-3">
+                                <code class="text-gray-800 dark:text-gray-200">@marker</code>
+                                <span class="text-right text-gray-500 dark:text-gray-400">@meaning</span>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        </aside>
+    </div>
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthenticationState { get; set; } = default!;
+
+    [Parameter] public Guid? Id { get; set; }
+    [SupplyParameterFromQuery(Name = "criado")] public int? Criado { get; set; }
+
+    private bool IsNew => Id is null;
+
+    private Guid userId;
+    private MocksOverviewDto? overview;
+    private bool loaded, notFound, saving, confirmDelete;
+    private string? error, savedMessage;
+    private string? savedPath, savedMethod;
+
+    private string method = "GET";
+    private string path = "/usuarios";
+    private string? name, description;
+    private List<ScenarioDraft> scenarios = [];
+    private string activeId = "";
+    private int failureRate;
+    private string? failureId;
+
+    private readonly MockUi.Template[] templates = MockUi.Templates();
+
+    private string BaseUrl => MockRuntime.BaseUrl(ArgosOptions.PublicApiUrl, overview!.Slug);
+    private string? NormalizedPath => MockPath.Normalize(path, out _);
+    private string? pathError => string.IsNullOrWhiteSpace(path) ? null : (MockPath.Normalize(path, out var e) is null ? e : null);
+    private string DisplayPath => savedPath ?? NormalizedPath ?? path;
+    private IReadOnlyList<string> Params => NormalizedPath is { } p ? MockPath.Parameters(p).ToList() : [];
+
+    /// <summary>A URL do teste só funciona depois de salvar, e com o caminho/método salvos.</summary>
+    private bool dirtyPath => savedPath != NormalizedPath || savedMethod != method;
+
+    private Guid? loadedId = Guid.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        userId = (await AuthenticationState).User.GetUserId();
+    }
+
+    // /mocks/novo → /mocks/{id} reaproveita este componente: recarrega quando o Id muda.
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedId == Id) return;
+        loadedId = Id;
+        loaded = notFound = confirmDelete = false;
+        savedMessage = null;
+        error = null;
+        overview = await Mocks.GetOverviewAsync(userId);
+
+        if (IsNew)
+        {
+            savedPath = savedMethod = null;
+            Apply(templates[0]);
+            loaded = true;
+            return;
+        }
+
+        var endpoint = await Mocks.GetAsync(userId, Id!.Value);
+        loaded = true;
+        if (endpoint is null) { notFound = true; return; }
+        Load(endpoint);
+        if (Criado == 1) savedMessage = "Endpoint criado! A URL já responde. Teste ao lado ou copie o código.";
+    }
+
+    private void Load(MockEndpointDto endpoint)
+    {
+        method = endpoint.Method;
+        path = endpoint.Path;
+        savedPath = endpoint.Path;
+        savedMethod = endpoint.Method;
+        name = endpoint.Name == $"{endpoint.Method} {endpoint.Path}" ? null : endpoint.Name;
+        description = endpoint.Description;
+        scenarios = endpoint.Scenarios.Select(ScenarioDraft.From).ToList();
+        activeId = endpoint.ActiveScenarioId;
+        failureRate = endpoint.FailureRate;
+        failureId = endpoint.FailureScenarioId;
+    }
+
+    private void Apply(MockUi.Template template)
+    {
+        method = template.Method;
+        path = template.Path;
+        name = template.Title;
+        description = template.Description;
+        scenarios = template.Scenarios.Select(ScenarioDraft.From).ToList();
+        activeId = scenarios[0].Id;
+        failureRate = 0;
+        failureId = null;
+        error = null;
+    }
+
+    private void SetDefault(string id)
+    {
+        activeId = id;
+        if (failureId == id) failureId = scenarios.FirstOrDefault(s => s.Id != id && s.StatusCode >= 400)?.Id ?? scenarios.FirstOrDefault(s => s.Id != id)?.Id;
+    }
+
+    private void SetFailureRate(int rate)
+    {
+        failureRate = rate;
+        if (rate > 0 && (failureId is null || failureId == activeId || scenarios.All(s => s.Id != failureId)))
+            failureId = scenarios.FirstOrDefault(s => s.Id != activeId && s.StatusCode >= 500)?.Id
+                ?? scenarios.FirstOrDefault(s => s.Id != activeId && s.StatusCode >= 400)?.Id
+                ?? scenarios.FirstOrDefault(s => s.Id != activeId)?.Id;
+    }
+
+    private void AddPreset((string Name, int Status, string? Body) preset)
+    {
+        var draft = new ScenarioDraft
+        {
+            Id = MockScenario.NewId(),
+            Name = UniqueName(preset.Name),
+            StatusCode = preset.Status,
+            Body = MockRuntime.Pretty(preset.Body),
+            DelayMs = preset.Name == "Lento" ? Math.Min(2000, overview!.MaxDelayMs) : 0,
+        };
+        scenarios.Add(draft);
+        if (failureRate > 0 && failureId is null && draft.StatusCode >= 400) failureId = draft.Id;
+    }
+
+    private void AddServerError()
+    {
+        AddPreset(MockUi.Presets.First(p => p.Status == 500));
+        failureId = scenarios[^1].Id;
+    }
+
+    private void Remove(ScenarioDraft scenario)
+    {
+        scenarios.Remove(scenario);
+        if (activeId == scenario.Id) activeId = scenarios[0].Id;
+        if (failureId == scenario.Id) { failureId = null; SetFailureRate(failureRate); }
+    }
+
+    private string UniqueName(string baseName)
+    {
+        var candidate = baseName;
+        for (var i = 2; scenarios.Any(s => string.Equals(s.Name, candidate, StringComparison.OrdinalIgnoreCase)); i++)
+            candidate = $"{baseName} {i}";
+        return candidate;
+    }
+
+    private static string? BodyError(ScenarioDraft s) =>
+        MockScenario.StatusForbidsBody(s.StatusCode) ? null : MockRuntime.ValidateBody(s.Body);
+
+    private static int Rows(string? body) => Math.Clamp((body?.Count(c => c == '\n') ?? 0) + 2, 3, 14);
+
+    /// <summary>Rascunho como entidade de domínio, para o testador usar o mesmo MockRuntime da Api.</summary>
+    private MockEndpoint Draft() => new()
+    {
+        Method = method,
+        Path = NormalizedPath ?? "/",
+        Scenarios = scenarios.Select(s => new MockScenario
+        {
+            Id = s.Id, Name = string.IsNullOrWhiteSpace(s.Name) ? "Sem nome" : s.Name.Trim(), StatusCode = s.StatusCode, Body = s.Body, DelayMs = s.DelayMs,
+        }).ToList(),
+        ActiveScenarioId = activeId,
+        FailureRate = failureRate,
+        FailureScenarioId = failureId,
+    };
+
+    private MockEndpointInput Input() => new(method, path, name, description,
+        scenarios.Select(s => new MockScenarioDto(s.Id, s.Name, s.StatusCode, s.Body, s.DelayMs)).ToList(),
+        activeId, failureRate, failureId);
+
+    private async Task SaveAsync()
+    {
+        error = null;
+        savedMessage = null;
+        saving = true;
+        var result = IsNew ? await Mocks.CreateAsync(userId, Input()) : await Mocks.UpdateAsync(userId, Id!.Value, Input());
+        saving = false;
+
+        if (!result.Ok)
+        {
+            error = result.Error;
+            return;
+        }
+
+        if (IsNew)
+        {
+            Navigation.NavigateTo($"/mocks/{result.Value!.Id}?criado=1");
+            return;
+        }
+        Load(result.Value!);
+        savedMessage = "Salvo. A URL já responde com a nova configuração.";
+    }
+
+    private async Task DeleteAsync()
+    {
+        await Mocks.DeleteAsync(userId, Id!.Value);
+        Navigation.NavigateTo("/mocks");
+    }
+
+    private sealed class ScenarioDraft
+    {
+        public string Id { get; set; } = "";
+        public string Name { get; set; } = "";
+        public int StatusCode { get; set; } = 200;
+        public string? Body { get; set; }
+        public int DelayMs { get; set; }
+
+        public static ScenarioDraft From(MockScenarioDto s) =>
+            new() { Id = s.Id, Name = s.Name, StatusCode = s.StatusCode, Body = s.Body, DelayMs = s.DelayMs };
+    }
+}

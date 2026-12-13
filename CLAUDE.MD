@@ -9,6 +9,8 @@ Você está trabalhando no **OlimposHub**, um ecossistema SaaS modular para dese
 ## 1. Stack e Restrições de Infraestrutura (CRÍTICO)
 - **Backend:** C#, .NET 10, ASP.NET Core Web API, Entity Framework Core 10.
 - **Frontend:** Blazor Web App (Interactive Server) + Tailwind CSS + JS (remover Bootstrap padrão).
+  - **Decisão do dono (dez/2026):** o Argos **continua em Blazor**. Não migrar para Next/React nem propor reescrita; melhorias visuais são feitas no próprio Blazor/Tailwind.
+  - Produtos futuros (ex.: **Hermes**) poderão ter front próprio em **Next.js + shadcn/ui**, só quando o dono iniciar o módulo. Plano combinado: Next em `output: 'export'` com `basePath` do produto (ex.: `/hermes`), build estático servido pela `OlimposHub.Api` (etapa Node no Dockerfile, sem container novo); back-end do produto na própria Api (`/api/v1/<produto>/...`); login continua só na Web (`/auth/login?returnUrl=`) e a Api passa a ler o mesmo cookie (DataProtection e nome de cookie compartilhados).
 - **Banco Relacional:** **PostgreSQL** (`Npgsql.EntityFrameworkCore.PostgreSQL` v10.x). *(NÃO usar SQL Server).*
 - **Banco NoSQL:** **MongoDB** (próxima fase do MVP) para execuções (`Executions`), eventos (`ExecutionEvents`) e logs JSON/texto.
 - **Autenticação:** **GitHub OAuth direto** no ASP.NET Core (`AspNet.Security.OAuth.GitHub`) + Cookie Auth. *(NÃO usar Keycloak).*
@@ -40,6 +42,11 @@ Respeite estritamente a separação dos 5 projetos existentes em `src/` e **NÃO
 ## 4. Segurança e Boas Práticas
 - Nunca salve `ClientSecret` ou senhas no `appsettings.json` (use User Secrets localmente e variáveis de ambiente no Docker).
 - No `OlimposHub.Web`, configure `UseForwardedHeaders` e `DataProtection` persistido em disco para funcionar atrás do proxy reverso da Hostinger.
+- **Tudo que lê ou escreve dados precisa aguentar volume grande** (regra do dono do projeto), mesmo que o plano Free hoje limite a quantidade:
+  - Listagens sempre paginadas no banco (`Limit` com teto no servidor; preferir cursor/keyset a `Skip` quando o volume crescer), nunca carregar coleção inteira para filtrar/paginar em memória.
+  - Toda consulta nova com índice que cubra filtro + ordenação (criar em `EnsureIndexesAsync`).
+  - Contagens/estatísticas por agregação no banco; projeção só dos campos usados; operações em lote (`BulkWrite`/`InsertMany`/`UpdateMany`) em vez de loop de chamadas.
+  - Exportações/arquivos grandes por streaming, sem montar tudo na memória.
 - Foque exclusivamente no núcleo do **OlimposHub** e no produto **Argos**. Não crie telas fictícias para produtos futuros (Hermes, Hefesto, Atena).
 
 ## 5. Comandos Úteis
@@ -83,7 +90,7 @@ Respeite estritamente a separação dos 5 projetos existentes em `src/` e **NÃO
 - **Plano:** limites em `Domain/Plans/PlanLimits.cs` (Free: 3 projetos, 5.000 execuções/mês, 7 dias, 16 KB). Toda leitura de limite passa por `IPlanService.GetLimitsAsync` (ponto de entrada do plano Pro). Contador mensal atômico em `usage_monthly` (upsert com `executions < limite`; DuplicateKey = limite atingido).
 - **E-mail de falha:** `IEmailSender`/`SmtpEmailSender`/`FailureEmailTemplate` prontos; registro na DI e envio em `FailureNotificationService` **comentados** (passos no próprio arquivo). Flag por projeto: `NotifyOnFailure`.
 - Telas: `Pages/App/Painel.razor`, `Projetos.razor`, `ProjetoNovo.razor`, `ProjetoDetalhe.razor`; componentes em `Components/Argos` e `Components/Shared`.
-- **Identidade Argos:** sidebar tem o bloco do produto (`ArgosMark`) com Monitoramento (`/projetos`) e Database (`/database`); "Novo projeto" fica só na tela Projetos. Header mostra "Você está no Argos"; páginas do Argos usam `PageHeader Eyebrow="Argos · ..."`.
+- **Identidade Argos:** sidebar tem o bloco do produto (`ArgosMark`) com Monitoramento (`/projetos`), Database (`/database`) e Mocks (`/mocks`); "Novo projeto" fica só na tela Projetos. Header mostra "Você está no Argos"; páginas do Argos usam `PageHeader Eyebrow="Argos · ..."`.
 
 ## 8.1 Argos Database (mini banco para iniciantes)
 - Mongo: `db_tables` (campos embutidos com Id estável `c_xxxxxxxx`; renomear não mexe nos dados), `db_rows` (`values` indexado pelo **Id do campo**), `db_connections` (chave `argosdb_` + SHA-256, prefixo 14).
@@ -94,6 +101,14 @@ Respeite estritamente a separação dos 5 projetos existentes em `src/` e **NÃO
 - Telas em `Pages/App/Database/` e componentes em `Components/Argos/Database/`.
 - Exportar: `GET /database/exportar?formato=postgres|mysql|sqlserver|sqlite|json|mongodb[&tabela=id]` (endpoint da **Web**, cookie, `Web/Endpoints/DatabaseExportEndpoints.cs`); geração pura em `Application/Argos/Database/DbExporter.cs`. Links de download no Blazor precisam do atributo `download`.
 - Dados de teste: `DbFakeData.Generate` (valor pelo tipo + nome do campo) + `InsertRowsAsync` (lote atômico) / `ClearRowsAsync`.
+
+## 8.2 Argos Mocks (endpoints falsos)
+- Mongo: `mock_servers` (um por usuário, `slug` aleatório de 12 chars, índices únicos em `slug` e `userId`) e `mock_endpoints` (cenários embutidos com Id estável `s_xxxxxxxx`; índice `userId + method`).
+- URL pública (Api, **sem chave**, CORS aberto `argos-mock`, rate limit 120/min por slug): `/api/v1/argos/mock/{slug}/{**caminho}` em `Api/Endpoints/ArgosMockEndpoints.cs`. Prefixo em `MockRuntime.RoutePrefix`.
+- Caminhos com `:param` (ou `{param}`) em `Domain/Argos/Mocks/MockPath.cs`; mais partes literais = mais específico; mesmo método + mesmo formato = conflito.
+- Escolha do cenário e marcadores (`{{params.x}}`, `{{query.x}}`, `{{body.x}}`, `{{uuid}}`, `{{now}}`, `{{timestamp}}`, `{{random}}`, valor escapado para JSON) em `Application/Argos/Mocks/MockRuntime.cs`, **o mesmo código** usado pela Api e pelo testador da tela. Forçar: `?_cenario=` ou header `X-Argos-Cenario`.
+- Limites Free em `PlanLimits`: 10 endpoints, 5 respostas, atraso máx. **3 s** (mantenha baixo: segura conexão aberta), corpo 16 KB. A Api volta a limitar o atraso ao responder.
+- Serviço único `ArgosMocksService` implementa `IArgosMocksService` (tela) e `IMockRuntimeService` (Api). Telas em `Pages/App/Mocks/`, componentes em `Components/Argos/Mocks/`.
 
 ## 9. Estado Atual (divergências conhecidas das regras acima)
 - Plano Pro / Stripe / tabelas `plans` e `subscriptions` ainda não existem (todos são Free).

@@ -1,0 +1,15 @@
+@* Status HTTP com ícone + número + texto (nunca só cor). *@
+@{ var (icon, classes) = MockUi.Tone(Status); }
+<span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap @classes">
+    <span aria-hidden="true">@icon</span>
+    <span class="font-mono font-semibold">@Status</span>
+    @if (!Compact)
+    {
+        <span>@MockUi.Reason(Status)</span>
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired] public int Status { get; set; }
+    [Parameter] public bool Compact { get; set; }
+}

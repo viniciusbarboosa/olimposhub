@@ -319,3 +319,9 @@ docker exec -i olimpos-mongo mongorestore --archive --gzip --drop \
 - [ ] O curl de exemplo cria uma execução que aparece no painel
 - [ ] `./deploy/backup.sh` gera os dois arquivos e o cron está agendado
 - [ ] Snapshot da VPS tirado no hPanel depois que tudo funcionou
+
+# Rodar ps1 para atualziar 
+
+```bash
+powershell -ExecutionPolicy Bypass -File .\enviar.ps1
+´´´

@@ -6,6 +6,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
     <UserSecretsId>f43f57a1-f02d-4f69-bde1-3086947efc55</UserSecretsId>
+    <!-- Garante o pacote do _framework/blazor.web.js. O SDK 10.0.4xx só o inclui se já houver .razor no restore,
+         e o Dockerfile restaura copiando só os .csproj (cache): sem isto, produção fica sem blazor.web.js (404). -->
+    <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
   </PropertyGroup>
 
   <ItemGroup>

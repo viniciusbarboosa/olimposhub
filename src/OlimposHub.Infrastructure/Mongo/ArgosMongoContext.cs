@@ -5,6 +5,7 @@ using MongoDB.Bson.Serialization.Serializers;
 using MongoDB.Driver;
 using OlimposHub.Domain.Argos;
 using OlimposHub.Domain.Argos.Database;
+using OlimposHub.Domain.Argos.Mocks;
 
 namespace OlimposHub.Infrastructure.Mongo;
 
@@ -21,6 +22,8 @@ public sealed class ArgosMongoContext
     public const string DbTablesCollection = "db_tables";
     public const string DbRowsCollection = "db_rows";
     public const string DbConnectionsCollection = "db_connections";
+    public const string MockServersCollection = "mock_servers";
+    public const string MockEndpointsCollection = "mock_endpoints";
 
     static ArgosMongoContext()
     {
@@ -48,6 +51,8 @@ public sealed class ArgosMongoContext
         DbTables = Database.GetCollection<DbTable>(DbTablesCollection);
         DbRows = Database.GetCollection<DbRow>(DbRowsCollection);
         DbConnections = Database.GetCollection<DatabaseConnection>(DbConnectionsCollection);
+        MockServers = Database.GetCollection<MockServer>(MockServersCollection);
+        MockEndpoints = Database.GetCollection<MockEndpoint>(MockEndpointsCollection);
     }
 
     public IMongoDatabase Database { get; }
@@ -60,6 +65,10 @@ public sealed class ArgosMongoContext
     public IMongoCollection<DbTable> DbTables { get; }
     public IMongoCollection<DbRow> DbRows { get; }
     public IMongoCollection<DatabaseConnection> DbConnections { get; }
+
+    // Argos Mocks
+    public IMongoCollection<MockServer> MockServers { get; }
+    public IMongoCollection<MockEndpoint> MockEndpoints { get; }
 
     /// <summary>Cria os índices (idempotente: pode rodar a cada inicialização).</summary>
     public async Task EnsureIndexesAsync(CancellationToken ct = default)
@@ -97,5 +106,17 @@ public sealed class ArgosMongoContext
                 new CreateIndexOptions { Unique = true }),
             new CreateIndexModel<DatabaseConnection>(Builders<DatabaseConnection>.IndexKeys.Ascending(c => c.UserId)),
         ], ct);
+
+        // Argos Mocks: cada chamada pública faz slug → usuário (único) e depois usuário + método.
+        await MockServers.Indexes.CreateManyAsync(
+        [
+            new CreateIndexModel<MockServer>(Builders<MockServer>.IndexKeys.Ascending(s => s.Slug),
+                new CreateIndexOptions { Unique = true }),
+            new CreateIndexModel<MockServer>(Builders<MockServer>.IndexKeys.Ascending(s => s.UserId),
+                new CreateIndexOptions { Unique = true }),
+        ], ct);
+
+        await MockEndpoints.Indexes.CreateOneAsync(new CreateIndexModel<MockEndpoint>(
+            Builders<MockEndpoint>.IndexKeys.Ascending(e => e.UserId).Ascending(e => e.Method)), cancellationToken: ct);
     }
 }

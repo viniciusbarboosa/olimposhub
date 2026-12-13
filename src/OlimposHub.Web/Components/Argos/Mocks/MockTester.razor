@@ -1,0 +1,242 @@
+@* Testa o mock na própria tela, com o rascunho atual (antes de salvar).
+   Usa o mesmo MockRuntime da Api: escolha do cenário, marcadores e atraso. *@
+@using System.Diagnostics
+@using System.Text.Json
+@using Microsoft.AspNetCore.WebUtilities
+
+<div class="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3">
+    <div class="border-b border-gray-100 p-5 dark:border-gray-800">
+        <p class="mb-3 text-xs font-semibold tracking-wider text-gray-400 uppercase">Testar agora</p>
+
+        <div class="mb-3 flex items-stretch overflow-hidden rounded-lg border border-gray-300 focus-within:border-brand-300 focus-within:ring-3 focus-within:ring-brand-500/10 dark:border-gray-700">
+            <span class="flex items-center border-e border-gray-200 bg-gray-50 px-2 dark:border-gray-700 dark:bg-white/5"><MethodBadge Method="@Endpoint.Method" Class="w-auto!" /></span>
+            <input @bind="testPath" @bind:event="oninput" @bind:after="() => touched = true" aria-label="Caminho para testar"
+                   class="h-10 min-w-0 flex-1 bg-transparent px-3 font-mono text-sm text-gray-800 focus:outline-hidden dark:bg-gray-900 dark:text-white/90" />
+        </div>
+
+        @if (Endpoint.Method is not "GET" and not "DELETE")
+        {
+            <label for="tester-body" class="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400">Corpo enviado (JSON, opcional)</label>
+            <textarea id="tester-body" @bind="requestBody" rows="3" spellcheck="false"
+                      class="mb-3 w-full rounded-lg border border-gray-300 bg-transparent p-3 font-mono text-xs text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"></textarea>
+        }
+
+        <div class="flex flex-wrap items-center gap-2">
+            <select @bind="mode" aria-label="Qual resposta testar"
+                    class="h-10 min-w-0 flex-1 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90">
+                <option value="">Como o app recebe@(Endpoint.FailureRate > 0 ? $" (com {Endpoint.FailureRate}% de falhas)" : "")</option>
+                @foreach (var s in Endpoint.Scenarios)
+                {
+                    <option value="@s.Id">Forçar: @s.Name (@s.StatusCode)</option>
+                }
+            </select>
+            <button type="button" @onclick="RunAsync" disabled="@running"
+                    class="inline-flex h-10 items-center gap-2 rounded-lg bg-brand-500 px-4 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600 disabled:opacity-60">
+                <svg class="size-4" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M6 4.5v11l9-5.5-9-5.5Z" fill="currentColor" /></svg>
+                @(running ? "Esperando…" : "Enviar")
+            </button>
+        </div>
+    </div>
+
+    <div class="p-5" aria-live="polite">
+        @if (running)
+        {
+            <p class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+                <span class="size-2 animate-pulse rounded-full bg-brand-500"></span>
+                Aguardando @MockUi.Delay(pendingDelay) de atraso…
+            </p>
+        }
+        else if (result is null)
+        {
+            <p class="text-sm text-gray-400">A resposta aparece aqui. O teste não conta como chamada.</p>
+        }
+        else if (result.Error is not null)
+        {
+            <p class="rounded-lg bg-gray-100 p-3 text-sm text-gray-700 dark:bg-white/5 dark:text-gray-300">⚠ @result.Error</p>
+        }
+        else
+        {
+            <div class="mb-3 flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                <StatusPill Status="result.Status" />
+                <span>em @Format.DurationShort(result.ElapsedMs)</span>
+                <span>·</span>
+                <span>resposta <b class="text-gray-700 dark:text-gray-300">@result.ScenarioName</b>@ReasonText(result.Reason)</span>
+            </div>
+            @if (string.IsNullOrEmpty(result.Body))
+            {
+                <p class="rounded-lg border border-dashed border-gray-300 p-3 text-xs text-gray-400 dark:border-gray-700">Sem corpo.</p>
+            }
+            else
+            {
+                <pre class="custom-scrollbar max-h-72 overflow-auto rounded-lg bg-gray-950 p-3 text-xs leading-5 text-gray-300"><code>@result.Body</code></pre>
+            }
+        }
+    </div>
+
+    <div class="border-t border-gray-100 p-5 dark:border-gray-800">
+        <div class="mb-2 flex items-center justify-between gap-2">
+            <p class="text-xs font-semibold tracking-wider text-gray-400 uppercase">Usar no seu código</p>
+            <div class="flex items-center gap-1" role="tablist">
+                @foreach (var tab in new[] { "fetch", "curl" })
+                {
+                    <button type="button" role="tab" aria-selected="@(snippet == tab)" @onclick="() => snippet = tab"
+                            class="rounded-md px-2.5 py-1 text-xs font-medium transition @(snippet == tab ? "bg-gray-100 text-gray-800 dark:bg-white/10 dark:text-white" : "text-gray-500 hover:text-gray-800 dark:text-gray-400")">@tab</button>
+                }
+                <CopyButton Text="@Snippet" Class="ms-1" />
+            </div>
+        </div>
+        <div>
+            <pre class="custom-scrollbar max-h-72 overflow-auto rounded-lg bg-gray-950 p-3 text-xs leading-5 text-gray-300"><code>@Snippet</code></pre>
+        </div>
+        @if (!Saved)
+        {
+            <p class="mt-2 text-xs text-gray-400">A URL só responde depois de salvar.</p>
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>Rascunho atual (montado pela página a cada render).</summary>
+    [Parameter, EditorRequired] public MockEndpoint Endpoint { get; set; } = default!;
+    [Parameter, EditorRequired] public string BaseUrl { get; set; } = "";
+    [Parameter, EditorRequired] public int MaxDelayMs { get; set; }
+    [Parameter] public bool Saved { get; set; }
+
+    private string testPath = "/";
+    private string lastPattern = "";
+    private bool touched;
+    private string? requestBody;
+    private string mode = "";
+    private string snippet = "fetch";
+    private bool running;
+    private int pendingDelay;
+    private TestResult? result;
+
+    private sealed record TestResult(int Status, string ScenarioName, MockRuntime.PickReason Reason, double ElapsedMs, string? Body, string? Error = null);
+
+    protected override void OnParametersSet()
+    {
+        // Acompanha o caminho do formulário até a pessoa editar o campo de teste.
+        if (Endpoint.Path != lastPattern)
+        {
+            lastPattern = Endpoint.Path;
+            if (!touched) testPath = MockPath.Example(Endpoint.Path);
+        }
+        if (mode.Length > 0 && Endpoint.FindScenario(mode) is null) mode = "";
+        requestBody ??= SampleBody();
+    }
+
+    private async Task RunAsync()
+    {
+        var (pathOnly, queryText) = SplitQuery(testPath);
+        var parameters = MockPath.Match(Endpoint.Path, pathOnly, out _);
+        if (parameters is null)
+        {
+            result = new TestResult(0, "", default, 0, null, $"O caminho {pathOnly} não combina com {Endpoint.Path}. Troque as partes com : por valores (ex.: {MockPath.Example(Endpoint.Path)}).");
+            return;
+        }
+
+        var (scenario, reason) = MockRuntime.Pick(Endpoint, mode.Length > 0 ? mode : null, Random.Shared);
+        if (scenario is null)
+        {
+            result = new TestResult(0, "", default, 0, null, "Crie pelo menos uma resposta.");
+            return;
+        }
+
+        JsonElement? body = null;
+        if (!string.IsNullOrWhiteSpace(requestBody))
+        {
+            try { using var doc = JsonDocument.Parse(requestBody); body = doc.RootElement.Clone(); }
+            catch (JsonException)
+            {
+                result = new TestResult(0, "", default, 0, null, "O corpo enviado não é um JSON válido.");
+                return;
+            }
+        }
+
+        var query = QueryHelpers.ParseQuery(queryText)
+            .Where(q => q.Key != MockRuntime.ScenarioQuery)
+            .ToDictionary(q => q.Key, q => q.Value.ToString(), StringComparer.OrdinalIgnoreCase);
+        var content = MockRuntime.Render(scenario.Body, new MockRequestData(parameters, query, body), DateTime.UtcNow);
+
+        running = true;
+        result = null;
+        pendingDelay = Math.Clamp(scenario.DelayMs, 0, MaxDelayMs);
+        var watch = Stopwatch.StartNew();
+        StateHasChanged();
+        if (pendingDelay > 0) await Task.Delay(pendingDelay);
+        running = false;
+
+        var shown = MockScenario.StatusForbidsBody(scenario.StatusCode) ? null : MockRuntime.Pretty(content);
+        result = new TestResult(scenario.StatusCode, scenario.Name, reason, watch.Elapsed.TotalMilliseconds, shown);
+    }
+
+    private static string ReasonText(MockRuntime.PickReason reason) => reason switch
+    {
+        MockRuntime.PickReason.Forced => " (forçada)",
+        MockRuntime.PickReason.Failure => " (falha simulada da instabilidade)",
+        _ => " (padrão)",
+    };
+
+    private static (string Path, string Query) SplitQuery(string text)
+    {
+        var raw = (text ?? "").Trim();
+        var index = raw.IndexOf('?');
+        var path = index >= 0 ? raw[..index] : raw;
+        return ("/" + path.Trim('/'), index >= 0 ? raw[index..] : "");
+    }
+
+    private string? SampleBody() =>
+        Endpoint.Scenarios.Any(s => MockRuntime.UsesRequestBody(s.Body))
+            ? """{ "nome": "Ana Souza", "email": "ana@exemplo.com" }"""
+            : null;
+
+    private string Url => BaseUrl + (testPath.StartsWith('/') ? testPath : "/" + testPath);
+
+    private bool HasBody => Endpoint.Method is not "GET" and not "DELETE" && !string.IsNullOrWhiteSpace(requestBody);
+
+    private string Snippet => snippet == "curl" ? Curl : Fetch;
+
+    private string Fetch
+    {
+        get
+        {
+            var options = Endpoint.Method == "GET" && !HasBody ? "" :
+                HasBody
+                    ? $$"""
+                      , {
+                        method: "{{Endpoint.Method}}",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({{requestBody!.Trim()}}),
+                      }
+                      """
+                    : $$""", { method: "{{Endpoint.Method}}" }""";
+            var forced = Endpoint.Scenarios.FirstOrDefault(s => s.IsError);
+            return $$"""
+                const resposta = await fetch("{{Url}}"{{options}});
+                const dados = await resposta.json();
+                console.log(resposta.status, dados);
+                {{(forced is null ? "" : $"\n// Forçar a resposta \"{forced.Name}\" (testar a tela de erro):\n// fetch(\"{Url}{(Url.Contains('?') ? "&" : "?")}{MockRuntime.ScenarioQuery}={Uri.EscapeDataString(forced.Name)}\")")}}
+                """;
+        }
+    }
+
+    private string Curl
+    {
+        get
+        {
+            var method = Endpoint.Method == "GET" ? "" : $" -X {Endpoint.Method}";
+            var data = HasBody ? $" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{JsonCompact(requestBody!)}'" : "";
+            var forced = Endpoint.Scenarios.FirstOrDefault(s => s.IsError);
+            var force = forced is null ? "" :
+                $"\n\n# Forçar a resposta \"{forced.Name}\"\ncurl -i{method} \"{Url}{(Url.Contains('?') ? "&" : "?")}{MockRuntime.ScenarioQuery}={Uri.EscapeDataString(forced.Name)}\"";
+            return $"curl -i{method} \"{Url}\"{data}{force}";
+        }
+    }
+
+    private static string JsonCompact(string json)
+    {
+        try { using var doc = JsonDocument.Parse(json); return JsonSerializer.Serialize(doc.RootElement); }
+        catch (JsonException) { return json.Trim(); }
+    }
+}

@@ -10,6 +10,7 @@ builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddArgosRateLimiting();
 builder.Services.AddArgosDatabaseCors();
+builder.Services.AddArgosMockCors();
 builder.Services.AddOpenApi();
 
 // Atrás do Traefik (proxy reverso): confia nos headers X-Forwarded-* da rede do Docker.
@@ -36,5 +37,6 @@ app.UseRateLimiter();
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
 app.MapArgosEndpoints();
 app.MapArgosDatabaseEndpoints();
+app.MapArgosMockEndpoints();
 
 app.Run();

@@ -1,0 +1,7 @@
+@* Método HTTP com cor e texto (o texto sempre aparece). *@
+<span class="inline-block w-16 shrink-0 rounded-md px-2 py-0.5 text-center font-mono text-[11px] font-semibold @MockUi.MethodClasses(Method) @Class">@Method</span>
+
+@code {
+    [Parameter, EditorRequired] public string Method { get; set; } = "GET";
+    [Parameter] public string? Class { get; set; }
+}

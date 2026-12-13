@@ -13,7 +13,18 @@ public static class RateLimiting
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.OnRejected = async (context, ct) =>
                 await context.HttpContext.Response.WriteAsJsonAsync(
-                    new { error = "Muitas requisições. Limite: 120 por minuto por chave." }, ct);
+                    new { error = context.HttpContext.Request.Path.StartsWithSegments(ArgosMockEndpoints.Prefix)
+                        ? "Muitas requisições. Limite: 120 por minuto por endereço de mock."
+                        : "Muitas requisições. Limite: 120 por minuto por chave." }, ct);
+
+            // Mocks: por endereço (slug). Com atraso máximo de 3 s, isso segura poucas conexões abertas por usuário.
+            options.AddPolicy(ArgosMockEndpoints.RateLimitPolicy, http =>
+                RateLimitPartition.GetFixedWindowLimiter($"mock:{http.Request.RouteValues["slug"]}", _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 120,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                }));
 
             options.AddPolicy(ApiKeyPolicy, http =>
             {
