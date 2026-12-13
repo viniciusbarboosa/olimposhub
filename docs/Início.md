@@ -16,9 +16,14 @@ Regras técnicas para o Claude ficam no `CLAUDE.MD`, na raiz do repositório (fo
 | 4 | [[Entrega 4 - Argos Database]] | Mini banco de dados: tabelas, campos tipados, conexões e API de CRUD |
 | 5 | [[Entrega 5 - Argos Mocks]] | Endpoints falsos: método, status, JSON, atraso e cenários de erro |
 | 6 | [[Entrega 6 - Argos Agendador]] | Worker que chama URLs a cada N horas, cabeçalhos criptografados, integrado ao Monitoramento |
+| 7 | [[Entrega 7 - Landings, Tema e Endereços]] | Landings do hub e do Argos, tela de login, tema salvo em cookie, `olimposhub.tech` + `argos.olimposhub.tech` com um login só |
+
+## 🛠️ Para devs
+- [[Como debugar]]: subir tudo no PC, logs, Mongo/Postgres, e o guia completo do **Worker** (Agendador)
 
 ## 🚀 Operação
-- [[Deploy Hostinger KVM 2]]: do SSH ao HTTPS, atualização, backup e problemas comuns
+- [[Deploy Hostinger KVM 2]]: guia genérico, do SSH ao HTTPS, atualização, backup e problemas comuns
+- [[Deploy Hontinger atual]]: registro do servidor real (`olimposhub.tech`), `.env`, comandos do dia a dia e a troca de endereços
 
 ## 💡 Ideias e planejamento
 - [[Roadmap do Argos]]: o que vem antes do plano Pro (prioridades)
@@ -34,7 +39,7 @@ Regras técnicas para o Claude ficam no `CLAUDE.MD`, na raiz do repositório (fo
 | `OlimposHub.Application` | interfaces e DTOs |
 | `OlimposHub.Infrastructure` | Postgres, Mongo, serviços, e-mail |
 | `OlimposHub.Api` | ingestão `/api/v1/argos/...` |
-| `OlimposHub.Web` | telas Blazor + login |
+| `OlimposHub.Web` | telas Blazor + login (landing do hub em `olimposhub.tech`, Argos em `argos.olimposhub.tech`) |
 | `OlimposHub.Worker` | segundo plano: Agendador (sem porta) |
 
 > Nova entrega? Use o modelo `Templates/Entrega` (comando **Templates: Inserir modelo**).

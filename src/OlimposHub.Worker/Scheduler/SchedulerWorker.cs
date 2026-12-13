@@ -8,9 +8,11 @@ namespace OlimposHub.Worker.Scheduler;
 /// e roda cada um em paralelo (no máximo <see cref="MaxParallel"/> chamadas ao mesmo tempo).
 /// Só reserva o que consegue rodar na hora: o que sobrar fica para a próxima volta.
 /// </summary>
-public sealed class SchedulerWorker(IServiceScopeFactory scopes, ILogger<SchedulerWorker> logger) : BackgroundService
+public sealed class SchedulerWorker(IServiceScopeFactory scopes, IConfiguration configuration, ILogger<SchedulerWorker> logger)
+    : BackgroundService
 {
-    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(20);
+    // Padrão 20 s. Para depurar mais rápido no PC: "Scheduler:PollSeconds" (mínimo 2) no appsettings.Development.json.
+    private readonly TimeSpan PollInterval = TimeSpan.FromSeconds(Math.Max(2, configuration.GetValue("Scheduler:PollSeconds", 20)));
     private const int MaxParallel = 10;
 
     private readonly SemaphoreSlim _slots = new(MaxParallel, MaxParallel);
@@ -56,6 +58,8 @@ public sealed class SchedulerWorker(IServiceScopeFactory scopes, ILogger<Schedul
         if (free == 0) return;
 
         var claimed = await runner.ClaimDueAsync(DateTime.UtcNow, free, ct);
+        if (claimed.Count > 0)
+            logger.LogDebug("Volta do agendador: {Count} agendamento(s) reservado(s) ({Free} vagas livres).", claimed.Count, free);
         foreach (var run in claimed)
         {
             await _slots.WaitAsync(ct);

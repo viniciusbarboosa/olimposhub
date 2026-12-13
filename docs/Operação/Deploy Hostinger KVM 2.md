@@ -42,7 +42,7 @@ $ git push
 ### 0.2 Tenha em mãos
 - **IP da VPS:** hPanel → VPS → Visão geral (ex.: `181.215.x.x`).
 - **Senha root** (ou chave SSH) da VPS, definida ao criar a VPS no hPanel.
-- **Um domínio ou subdomínio** (ex.: `argos.seudominio.com.br`).
+- **Um domínio** (ex.: `seudominio.com.br`). O site usa o domínio principal (landing + login) e o subdomínio `argos` (o sistema e a API); veja [[Entrega 7 - Landings, Tema e Endereços]].
 - O sistema da VPS deve ser **Ubuntu 24.04**. Se ainda for escolher: hPanel → VPS → Sistema operacional →
   *Ubuntu 24.04* (o template "Ubuntu 24.04 with Docker" também serve; aí pule o passo 3).
 
@@ -54,13 +54,19 @@ No painel onde o domínio está registrado (hPanel → Domínios → **Zona DNS*
 
 | Tipo | Nome | Aponta para | TTL |
 |---|---|---|---|
-| `A` | `argos` (ou `@` para o domínio raiz) | IP da VPS | 300 |
+| `A` | `@` (domínio principal) | IP da VPS | 300 |
+| `A` | `www` | IP da VPS | 300 |
+| `A` | `argos` | IP da VPS | 300 |
+
+> Se a Hostinger tiver criado registros de "domínio estacionado" (outro `A`/`AAAA`/`CNAME` para `@` ou `www`), apague: um `AAAA` sobrando manda quem usa IPv6 para outro servidor, com certificado errado.
 
 Faça isso **primeiro**: o DNS pode levar de minutos a algumas horas, e o HTTPS só é emitido depois que o domínio
 aponta para a VPS. Para conferir (no PC ou na VPS):
 
 ```bash
-$ nslookup argos.seudominio.com.br     # deve responder o IP da VPS
+$ nslookup seudominio.com.br           # os três devem responder o IP da VPS
+$ nslookup www.seudominio.com.br
+$ nslookup argos.seudominio.com.br
 ```
 
 ---
@@ -149,16 +155,18 @@ cd /opt/olimposhub
 
 ## 6. Criar o GitHub OAuth App de produção
 
-O GitHub aceita **uma** URL de callback por OAuth App. Por isso crie um **novo** app para produção (o de
-desenvolvimento continua apontando para `localhost`).
+Crie um app **separado** para produção (o de desenvolvimento continua apontando para `localhost`).
+O login acontece sempre no **domínio principal** (o Argos manda o login para lá), então o callback é um só.
 
 GitHub → **Settings → Developer settings → OAuth Apps → New OAuth App**:
 
 | Campo | Valor |
 |---|---|
 | Application name | OlimposHub |
-| Homepage URL | `https://argos.seudominio.com.br` |
-| Authorization callback URL | `https://argos.seudominio.com.br/signin-github` |
+| Homepage URL | `https://seudominio.com.br` |
+| Authorization callback URL / Redirect URI | `https://seudominio.com.br/signin-github` |
+
+Deixe **desmarcado** "Allow wildcard matching".
 
 Crie o app, copie o **Client ID** e clique em **Generate a new client secret** (copie na hora: ele só aparece uma vez).
 
@@ -176,7 +184,8 @@ nano .env
 Preencha:
 
 ```ini
-DOMAIN=argos.seudominio.com.br
+DOMAIN=seudominio.com.br               # landing + login central
+ARGOS_DOMAIN=argos.seudominio.com.br   # o Argos (sistema + API); precisa ser subdomínio do DOMAIN
 ACME_EMAIL=seu-email@dominio.com       # avisos do Let's Encrypt
 POSTGRES_PASSWORD=<senha 1 gerada>
 MONGO_PASSWORD=<senha 2 gerada>
@@ -215,7 +224,7 @@ No log da web você deve ver `Migrations do PostgreSQL aplicadas.` e `Índices d
 ```bash
 curl https://argos.seudominio.com.br/api/health      # {"status":"ok"}
 ```
-Abra `https://argos.seudominio.com.br` no navegador → **Continuar com GitHub** → crie um projeto → copie o exemplo
+Abra `https://seudominio.com.br` no navegador → **Entrar** → **Continuar com GitHub** (você cai em `https://argos.seudominio.com.br/painel`) → crie um projeto → copie o exemplo
 de curl da aba **Integração** e rode no seu PC. A execução aparece no painel.
 
 > 💡 Atalho para não digitar `-f docker-compose.prod.yml` toda vez:
@@ -301,7 +310,9 @@ docker exec -i olimpos-mongo mongorestore --archive --gzip --drop \
 | Sintoma | Causa provável | Solução |
 |---|---|---|
 | Navegador diz "certificado inválido" / "TRAEFIK DEFAULT CERT" | o DNS ainda não apontava para a VPS (ou a porta 80 estava fechada) quando o Traefik pediu o certificado | confira `nslookup` e o firewall (passo 4), depois `docker compose -f docker-compose.prod.yml restart traefik` e veja `logs traefik` |
-| GitHub: "The redirect_uri is not associated with this application" | a callback do OAuth App está diferente | tem que ser exatamente `https://SEU_DOMINIO/signin-github` (passo 6) |
+| GitHub: "The redirect_uri is not associated with this application" | a callback do OAuth App está diferente | tem que ser exatamente `https://DOMAIN/signin-github`, o domínio **principal**, não o do Argos (passo 6) |
+| Navegador diz "não seguro" logo depois do deploy | nos primeiros segundos o Traefik usa um certificado provisório enquanto pede o da Let's Encrypt para um endereço novo | espere 1 min, feche o navegador e abra de novo. Conferir: `curl -vI https://SEU_DOMINIO 2>&1 \| grep issuer` (tem que ser Let's Encrypt) |
+| Compose não sobe: "defina ARGOS_DOMAIN no .env" | falta a variável `ARGOS_DOMAIN` | acrescente no `.env` (passo 7) |
 | `olimpos-web` reiniciando sem parar | falta variável no `.env` (em produção a Web **não sobe** sem as chaves do GitHub) | `docker compose -f docker-compose.prod.yml logs web` mostra qual |
 | `502 Bad Gateway` / `404 page not found` do Traefik | a Web/Api ainda está subindo ou caiu | `ps` e `logs` do serviço |
 | Erro de autenticação no Postgres/Mongo depois de trocar a senha no `.env` | a senha só é aplicada na **primeira** criação do volume | volte a senha antiga no `.env`, ou troque dentro do banco (`ALTER USER olimpos PASSWORD '...'` no psql) |
@@ -315,10 +326,11 @@ docker exec -i olimpos-mongo mongorestore --archive --gzip --drop \
 
 ## 13. Checklist final
 
-- [ ] `https://SEU_DOMINIO` abre a landing com cadeado (HTTPS válido)
+- [ ] `https://DOMAIN` abre a landing do OlimposHub e `https://ARGOS_DOMAIN` a do Argos, as duas com cadeado
+- [ ] `https://www.DOMAIN` redireciona para `https://DOMAIN`
 - [ ] `http://SEU_DOMINIO` redireciona para `https://`
-- [ ] Login com GitHub funciona e mostra seu nome no topo
-- [ ] Criar projeto mostra a chave **uma vez** e os 3 endpoints com `https://SEU_DOMINIO/api/v1/...`
+- [ ] Login com GitHub funciona, cai em `https://ARGOS_DOMAIN/painel` e mostra seu nome no topo
+- [ ] Criar projeto mostra a chave **uma vez** e os 3 endpoints com `https://ARGOS_DOMAIN/api/v1/...`
 - [ ] O curl de exemplo cria uma execução que aparece no painel
 - [ ] `./deploy/backup.sh` gera os dois arquivos e o cron está agendado
 - [ ] Snapshot da VPS tirado no hPanel depois que tudo funcionou

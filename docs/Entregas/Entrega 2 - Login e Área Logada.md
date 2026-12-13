@@ -6,6 +6,13 @@ status: concluída
 ---
 # Guia de Atualizações 2: Login com GitHub, Landing e Área Logada
 
+> [!note] Atualizado na [[Entrega 7 - Landings, Tema e Endereços]] (dez/2026)
+> Este guia mostra como a entrega 2 foi feita. Depois mudou:
+> - o login saiu da landing para a tela **`/entrar`** (é o `LoginPath`; erros chegam em `/entrar?erro=...`);
+> - o cookie de login virou **`olimpos.session`**, com `Domain=.olimposhub.tech` em produção (um login para todos os subdomínios);
+> - o tema escuro é salvo no **cookie `olimpos.theme`**, não mais no `localStorage`;
+> - em produção, `olimposhub.tech` é a landing do hub e `argos.olimposhub.tech` é o Argos.
+
 > Continuação da [[Entrega 1 - Banco e Backend]] (que cobre banco, DI e migrations).
 > Aqui está **tudo o que mudou** nesta etapa, por quê, e como as peças se conectam.
 > Leia com o código aberto ao lado: cada seção aponta o arquivo real.

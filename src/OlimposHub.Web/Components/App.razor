@@ -1,14 +1,32 @@
+@inject OlimposHub.Web.Hosting.SiteHosts Sites
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="@(Theme.FromRequest(HttpContext) == true ? "dark" : null)">
 
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
-    @* Aplica o modo escuro salvo ANTES de pintar a página (evita "piscar" branco). *@
+    @* Tema: o servidor já marca class="dark" pelo cookie (Components/Shared/Theme.cs).
+       Primeira visita (sem cookie): segue o sistema operacional e grava o cookie antes de pintar.
+       Também migra a escolha antiga que ficava no localStorage. *@
+    @if (Sites.CookieDomain is not null)
+    {
+        @* Tema salvo para o domínio todo (hub, Argos e próximos módulos), igual ao cookie de login. *@
+        <meta name="olimpos-cookie-domain" content="@Sites.CookieDomain" />
+    }
     <script>
-        if (JSON.parse(localStorage.getItem("darkMode") ?? "false")) document.documentElement.classList.add("dark");
+        (() => {
+            const name = "@Theme.CookieName";
+            const domain = document.querySelector("meta[name=olimpos-cookie-domain]")?.content;
+            if (document.cookie.split("; ").some((c) => c.startsWith(name + "="))) return;
+            const legacy = localStorage.getItem("darkMode");
+            const dark = legacy !== null ? legacy === "true" : matchMedia("(prefers-color-scheme: dark)").matches;
+            document.documentElement.classList.toggle("dark", dark);
+            document.cookie = `${name}=${dark ? "dark" : "light"}; path=/; max-age=31536000; SameSite=Lax${domain ? "; domain=" + domain : ""}`;
+            localStorage.removeItem("darkMode");
+        })();
     </script>
+    <meta name="color-scheme" content="light dark" />
     <ResourcePreloader />
     <link rel="stylesheet" href="@Assets["css/app.css"]" />
     <link rel="stylesheet" href="@Assets["OlimposHub.Web.styles.css"]" />

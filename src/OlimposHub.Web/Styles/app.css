@@ -116,3 +116,77 @@
   scrollbar-width: thin;
   scrollbar-color: var(--color-gray-200) transparent;
 }
+
+/* ===== Páginas públicas (landing do OlimposHub, do Argos e login) ===== */
+
+/* Malha quadriculada suave que some nas bordas (fundo do hero). */
+@utility bg-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--color-gray-900) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--color-gray-900) 6%, transparent) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 40%, transparent 100%);
+  &:where(.dark *) {
+    background-image:
+      linear-gradient(to right, rgb(255 255 255 / 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(255 255 255 / 0.05) 1px, transparent 1px);
+  }
+}
+
+/* Texto com gradiente da marca (títulos). */
+@utility text-gradient-brand {
+  @apply bg-gradient-to-r from-brand-500 via-indigo-500 to-cyan-500 bg-clip-text text-transparent dark:from-brand-400 dark:via-indigo-300 dark:to-cyan-300;
+}
+
+/* Borda com gradiente sutil (cartões em destaque). */
+@utility ring-gradient {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--card-bg, var(--color-white)), var(--card-bg, var(--color-white))) padding-box,
+    linear-gradient(135deg, var(--color-brand-400), var(--color-cyan-400), var(--color-brand-200)) border-box;
+  &:where(.dark *) {
+    --card-bg: var(--color-gray-900);
+  }
+}
+
+/* Entrada suave dos blocos do hero (desligada para quem pede menos movimento). */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+@utility animate-fade-up {
+  animation: fade-up 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+@utility animate-pulse-dot {
+  animation: pulse-dot 1.6s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* Âncoras (#secao) não ficam escondidas atrás do header fixo. */
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    @media (prefers-reduced-motion: reduce) {
+      scroll-behavior: auto;
+    }
+  }
+  details > summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+/* Durante a troca claro/escuro (olimpos.js), desliga as transições para a página mudar de uma vez. */
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}

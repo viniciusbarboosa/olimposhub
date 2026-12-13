@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OAuth;
 using OlimposHub.Application.Interfaces;
+using OlimposHub.Web.Hosting;
 
 namespace OlimposHub.Web.Auth;
 
@@ -29,14 +30,20 @@ public static class AuthenticationSetup
                 "(variáveis Authentication__GitHub__ClientId e Authentication__GitHub__ClientSecret).");
         }
 
+        // Em produção o cookie vale para o domínio e todos os subdomínios (.olimposhub.tech): um login só para o hub,
+        // o Argos e os próximos módulos. Em desenvolvimento fica só no localhost.
+        var cookieDomain = new SiteHosts(configuration).CookieDomain;
+
         var auth = services
             .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
             .AddCookie(options =>
             {
-                options.Cookie.Name = "olimpos.auth";
+                // Nome trocado junto com o Domain (era "olimpos.auth", só do endereço antigo): evita dois cookies de login brigando.
+                options.Cookie.Name = "olimpos.session";
+                options.Cookie.Domain = cookieDomain;
                 options.Cookie.HttpOnly = true;
                 options.Cookie.SameSite = SameSiteMode.Lax; // Lax é necessário para o retorno do GitHub funcionar
-                options.LoginPath = "/";                    // não logado tentando abrir página protegida → landing
+                options.LoginPath = "/entrar";              // não logado tentando abrir página protegida → tela de login
                 options.AccessDeniedPath = "/";
                 options.ExpireTimeSpan = TimeSpan.FromDays(14);
                 options.SlidingExpiration = true;
@@ -56,11 +63,11 @@ public static class AuthenticationSetup
 
                 options.Events.OnCreatingTicket = SyncUserAndBuildClaimsAsync;
 
-                // Usuário clicou em "Cancel" no GitHub, ou o retorno falhou: volta para a landing com aviso
+                // Usuário clicou em "Cancel" no GitHub, ou o retorno falhou: volta para a tela de login com aviso
                 // (sem isso o ASP.NET mostraria uma página de exceção).
                 options.Events.OnRemoteFailure = context =>
                 {
-                    context.Response.Redirect("/?erro=falha-no-login");
+                    context.Response.Redirect("/entrar?erro=falha-no-login");
                     context.HandleResponse();
                     return Task.CompletedTask;
                 };

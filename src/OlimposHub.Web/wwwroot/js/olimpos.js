@@ -2,7 +2,8 @@
 // Usa delegação de eventos no document: funciona em páginas estáticas e interativas do Blazor,
 // e continua funcionando quando o Blazor re-renderiza os componentes.
 //
-//  [data-theme-toggle]     alterna modo claro/escuro (classe .dark no <html>, salvo no localStorage)
+//  [data-theme-toggle]     alterna modo claro/escuro (classe .dark no <html>, salvo no cookie olimpos.theme,
+//                          que o servidor lê para já entregar a página no tema certo: Components/Shared/Theme.cs)
 //  [data-sidebar-toggle]   abre (mobile) / recolhe (desktop) a sidebar (classe .sidebar-toggled no <html>)
 //  [data-sidebar-close]    fecha a sidebar (backdrop do mobile)
 //  [data-dropdown]         container de dropdown; [data-dropdown-trigger] abre/fecha (atributo data-open)
@@ -10,6 +11,25 @@
 (() => {
     const root = document.documentElement;
     const isMobile = () => window.innerWidth < 1280; // breakpoint xl do Tailwind
+
+    const themeCookie = "olimpos.theme";
+    const savedDark = () => {
+        const value = document.cookie.split("; ").find((c) => c.startsWith(themeCookie + "="))?.split("=")[1];
+        return value === undefined ? null : value === "dark";
+    };
+    const applyTheme = (dark) => root.classList.toggle("dark", dark);
+    const saveTheme = (dark) => {
+        // Em produção vale para o domínio todo (meta olimpos-cookie-domain, ex.: ".olimposhub.tech").
+        const domain = document.querySelector("meta[name=olimpos-cookie-domain]")?.content;
+        if (domain) document.cookie = `${themeCookie}=; path=/; max-age=0`; // apaga o antigo, só deste endereço
+        document.cookie = `${themeCookie}=${dark ? "dark" : "light"}; path=/; max-age=31536000; SameSite=Lax${domain ? "; domain=" + domain : ""}`;
+    };
+
+    // Segurança extra: depois de uma navegação "enhanced" do Blazor, garante o tema do cookie no <html>.
+    window.Blazor?.addEventListener?.("enhancedload", () => {
+        const dark = savedDark();
+        if (dark !== null) applyTheme(dark);
+    });
 
     const closeDropdowns = (except) => {
         document.querySelectorAll("[data-dropdown][data-open]").forEach((dropdown) => {
@@ -33,8 +53,12 @@
         }
 
         if (target.closest("[data-theme-toggle]")) {
-            const dark = root.classList.toggle("dark");
-            localStorage.setItem("darkMode", JSON.stringify(dark));
+            const dark = !root.classList.contains("dark");
+            // Troca tudo de uma vez: sem isso cada elemento com "transition" muda de cor no seu próprio tempo.
+            root.classList.add("theme-switching");
+            applyTheme(dark);
+            requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("theme-switching")));
+            saveTheme(dark);
             return;
         }
 

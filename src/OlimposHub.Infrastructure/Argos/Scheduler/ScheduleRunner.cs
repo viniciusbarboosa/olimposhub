@@ -86,6 +86,8 @@ public sealed class ScheduleRunner(
             await mongo.Schedules.UpdateOneAsync(s => s.Id == schedule.Id,
                 Builders<Schedule>.Update.Set(s => s.Enabled, false), cancellationToken: ct);
             await RecordAsync(schedule.Id, Skipped(run, "O projeto do Monitoramento foi apagado. Edite o agendamento, escolha outro projeto e ative de novo."), ct);
+            logger.LogWarning("Agendamento {ScheduleId} não executou: projeto {ProjectId} não existe mais (agendamento desativado).",
+                schedule.Id, schedule.ProjectId);
             return;
         }
 
@@ -95,6 +97,8 @@ public sealed class ScheduleRunner(
         if (started.Outcome == IngestOutcome.MonthlyLimitReached)
         {
             await RecordAsync(schedule.Id, Skipped(run, "Limite mensal de execuções do plano atingido: a URL não foi chamada."), ct);
+            logger.LogWarning("Agendamento {ScheduleId} não executou: limite mensal de execuções do usuário {UserId} atingido.",
+                schedule.Id, schedule.UserId);
             return;
         }
 
@@ -103,6 +107,8 @@ public sealed class ScheduleRunner(
         if (headerError is not null)
         {
             result = new SchedulerHttpResult(false, null, 0, null, false, headerError);
+            // Quase sempre: Web e Worker com chaves de DataProtection diferentes (DataProtection:KeysPath / volume).
+            logger.LogWarning("Agendamento {ScheduleId}: não foi possível abrir um cabeçalho salvo (chaves de DataProtection diferentes?).", schedule.Id);
         }
         else
         {
@@ -125,8 +131,10 @@ public sealed class ScheduleRunner(
             Manual = run.Manual,
         }, ct);
 
-        logger.LogInformation("Agendamento {ScheduleId} executado: {Status} (HTTP {HttpStatus}, {DurationMs} ms){Manual}.",
-            schedule.Id, status, result.StatusCode, result.DurationMs, run.Manual ? " [manual]" : "");
+        // Sem cabeçalhos, corpo nem resposta no log (podem ter segredos); o erro é sempre uma mensagem nossa.
+        logger.LogInformation("Agendamento {ScheduleId} executado: {Status} (HTTP {HttpStatus}, {DurationMs} ms){Manual}{Error}.",
+            schedule.Id, status, result.StatusCode, result.DurationMs, run.Manual ? " [manual]" : "",
+            result.Error is null ? "" : " | " + result.Error);
     }
 
     /// <summary>Abre os valores dos cabeçalhos (texto puro só em memória, nunca em log).</summary>

@@ -8,6 +8,7 @@ status: concluída
 
 > Continuação da [[Entrega 5 - Argos Mocks]].
 > Leia com o código aberto ao lado: cada seção aponta o arquivo real.
+> Problema no Worker? O passo a passo de debug está em [[Como debugar]] (seção 3).
 
 ## 0. Resumo em uma frase
 O usuário cadastra uma URL (método, cabeçalhos e corpo) e de quanto em quanto tempo chamá-la (a cada 1 a 24 horas, com horário de início e fim opcional). Um processo novo, o **OlimposHub.Worker**, faz as chamadas, e cada uma vira uma execução de um projeto no **Monitoramento**. No Free: 1 agendamento.

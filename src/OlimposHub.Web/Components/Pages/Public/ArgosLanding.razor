@@ -1,0 +1,434 @@
+@page "/argos"
+@inject SiteHosts Sites
+@* Landing do produto Argos (as 4 ferramentas). Página estática (sem SignalR): regras em Pages/Public/_Imports.razor.
+   Os limites mostrados vêm de PlanLimits.Free: mudou o plano, a página acompanha. *@
+
+<PageTitle>Argos · Monitoramento, banco, mocks e agendador | OlimposHub</PageTitle>
+<HeadContent>
+    <meta name="description" content="Argos, do OlimposHub: monitore jobs e scripts com três endpoints, crie tabelas com API REST, simule APIs com mocks e agende chamadas HTTP. Grátis com GitHub." />
+</HeadContent>
+
+<SiteHeader Product="argos" Links="links" />
+
+<main>
+    @* ===================== Hero ===================== *@
+    <section class="relative isolate overflow-hidden">
+        <div class="bg-grid absolute inset-0 -z-10" aria-hidden="true"></div>
+        <div class="absolute top-[-10rem] right-[-10rem] -z-10 h-[34rem] w-[34rem] rounded-full bg-gradient-to-br from-brand-400/30 to-cyan-300/30 blur-3xl dark:from-brand-600/25 dark:to-cyan-500/15" aria-hidden="true"></div>
+
+        <div class="mx-auto grid max-w-7xl items-center gap-14 px-4 pt-14 pb-20 sm:px-6 sm:pt-20 lg:grid-cols-[1fr_1.15fr] lg:pb-28">
+            <div>
+                <span class="animate-fade-up mb-7 inline-flex items-center gap-2.5 rounded-full border border-gray-200 bg-white/70 py-1 pr-3.5 pl-1 text-xs font-medium text-gray-600 backdrop-blur dark:border-white/10 dark:bg-white/5 dark:text-gray-300">
+                    <ArgosMark Size="sm" Class="rounded-full" />
+                    Argos · o guardião de cem olhos
+                </span>
+                <h1 class="animate-fade-up mb-6 text-4xl font-semibold tracking-tight text-gray-900 [animation-delay:80ms] sm:text-5xl lg:text-title-lg dark:text-white">
+                    Saiba na hora quando seus processos <span class="text-gradient-brand">falham</span>.
+                </h1>
+                <p class="animate-fade-up mb-9 max-w-xl text-lg leading-8 text-gray-600 [animation-delay:160ms] dark:text-gray-400">
+                    Monitore jobs, scripts e integrações com duas chamadas HTTP. E, no mesmo lugar,
+                    crie um banco pela tela, simule APIs e agende chamadas para a sua URL.
+                </p>
+                <div class="animate-fade-up flex flex-col gap-3 [animation-delay:240ms] sm:flex-row">
+                    <AuthorizeView>
+                        <Authorized>
+                            <a href="@Sites.Painel" class="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-500 px-6 py-3.5 text-sm font-semibold text-white shadow-theme-md transition hover:bg-brand-600">Abrir meu painel</a>
+                        </Authorized>
+                        <NotAuthorized>
+                            <a href="@Sites.SignUpUrl" class="inline-flex items-center justify-center gap-2.5 rounded-xl bg-brand-500 px-6 py-3.5 text-sm font-semibold text-white shadow-theme-md transition hover:bg-brand-600">
+                                <GitHubIcon /> Começar grátis
+                            </a>
+                        </NotAuthorized>
+                    </AuthorizeView>
+                    <a href="#monitoramento" class="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-6 py-3.5 text-sm font-semibold text-gray-800 shadow-theme-xs transition hover:bg-gray-50 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-white/10">
+                        Ver as ferramentas
+                    </a>
+                </div>
+
+                <dl class="animate-fade-up mt-12 grid max-w-lg grid-cols-3 gap-6 border-t border-gray-200 pt-8 [animation-delay:320ms] dark:border-white/10">
+                    <div><dt class="text-xs text-gray-500 dark:text-gray-400">Para integrar</dt><dd class="text-xl font-semibold whitespace-nowrap text-gray-900 sm:text-2xl dark:text-white">2 chamadas</dd></div>
+                    <div><dt class="text-xs text-gray-500 dark:text-gray-400">Ferramentas</dt><dd class="text-xl font-semibold whitespace-nowrap text-gray-900 sm:text-2xl dark:text-white">4 em 1</dd></div>
+                    <div><dt class="text-xs text-gray-500 dark:text-gray-400">Plano Free</dt><dd class="text-xl font-semibold whitespace-nowrap text-gray-900 sm:text-2xl dark:text-white">R$ 0</dd></div>
+                </dl>
+            </div>
+
+            <ArgosPreview Class="animate-fade-up [animation-delay:300ms]" />
+        </div>
+
+        @* Atalhos para as ferramentas *@
+        <div class="border-y border-gray-200/70 bg-white/60 backdrop-blur dark:border-white/5 dark:bg-white/[0.02]">
+            <nav class="mx-auto grid max-w-7xl grid-cols-2 px-4 sm:px-6 md:grid-cols-4" aria-label="Ferramentas do Argos">
+                @foreach (var tool in tools)
+                {
+                    <a href="#@tool.Anchor" class="group flex items-center gap-3 border-gray-200/70 px-2 py-5 transition hover:bg-gray-50 md:border-r md:px-5 md:last:border-r-0 dark:border-white/5 dark:hover:bg-white/[0.03]">
+                        <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br @tool.Gradient text-white">
+                            <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="@tool.Icon" /></svg>
+                        </span>
+                        <span>
+                            <span class="block text-sm font-semibold text-gray-900 dark:text-white">@tool.Title</span>
+                            <span class="hidden text-xs text-gray-500 sm:block dark:text-gray-400">@tool.Short</span>
+                        </span>
+                    </a>
+                }
+            </nav>
+        </div>
+    </section>
+
+    @* ===================== 1. Monitoramento ===================== *@
+    <section id="monitoramento" class="scroll-mt-16 py-24">
+        <div class="mx-auto grid max-w-7xl items-center gap-14 px-4 sm:px-6 lg:grid-cols-2">
+            <div>
+                <ToolEyebrow Number="01" Title="Monitoramento" Gradient="from-brand-500 to-indigo-500" />
+                <h2 class="mb-4 text-3xl font-semibold tracking-tight text-gray-900 sm:text-4xl dark:text-white">Três endpoints. Qualquer linguagem.</h2>
+                <p class="mb-8 text-lg leading-8 text-gray-600 dark:text-gray-400">
+                    Avise quando começou e quando terminou. O Argos calcula a duração, guarda o JSON que você mandar
+                    e mostra no painel o que está rodando, o que deu certo e o que quebrou.
+                </p>
+                <ul class="space-y-4">
+                    @foreach (var status in statuses)
+                    {
+                        <li class="flex gap-4">
+                            <span class="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg @status.Bg @status.Color">
+                                <svg class="size-4" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="@status.Icon" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                            </span>
+                            <div>
+                                <p class="font-semibold text-gray-900 dark:text-white">@status.Label <code class="ms-1 rounded bg-gray-100 px-1.5 py-0.5 text-xs font-normal text-gray-600 dark:bg-white/10 dark:text-gray-300">/@status.Route</code></p>
+                                <p class="text-sm text-gray-500 dark:text-gray-400">@status.Text</p>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </div>
+
+            @* min-w-0: sem isso o bloco de código alarga a coluna do grid e estoura a tela no celular. *@
+            <div class="min-w-0">
+                <CodeWindow FileName="backup-diario.sh"><span class="text-gray-500"># 1. Avisa que começou (recebe o executionId)</span>
+ID=$(curl -s -X POST $ARGOS/executions/started \
+  -H <span class="text-emerald-300">"X-Argos-Key: $ARGOS_KEY"</span> \
+  -d <span class="text-amber-200">'{ "job": "backup-diario" }'</span> | jq -r .executionId)
+
+<span class="text-gray-500"># 2a. Deu certo</span>
+curl -X POST $ARGOS/executions/$ID/succeeded \
+  -H <span class="text-emerald-300">"X-Argos-Key: $ARGOS_KEY"</span> \
+  -d <span class="text-amber-200">'{ "arquivos": 128, "tamanhoMb": 512 }'</span>
+
+<span class="text-gray-500"># 2b. Ou falhou</span>
+curl -X POST $ARGOS/executions/$ID/failed \
+  -H <span class="text-emerald-300">"X-Argos-Key: $ARGOS_KEY"</span> \
+  -d <span class="text-amber-200">'{ "erro": "timeout ao conectar no banco" }'</span></CodeWindow>
+                <p class="mt-3 text-center text-xs text-gray-400">No painel você copia a chave e os endpoints prontos, com exemplos em várias linguagens.</p>
+            </div>
+        </div>
+    </section>
+
+    @* ===================== 2. Database ===================== *@
+    <section id="database" class="scroll-mt-16 border-y border-gray-200/70 bg-gray-50 py-24 dark:border-white/5 dark:bg-white/[0.015]">
+        <div class="mx-auto grid max-w-7xl items-center gap-14 px-4 sm:px-6 lg:grid-cols-2">
+            <div class="min-w-0 lg:order-2">
+                <ToolEyebrow Number="02" Title="Database" Gradient="from-cyan-500 to-sky-500" />
+                <h2 class="mb-4 text-3xl font-semibold tracking-tight text-gray-900 sm:text-4xl dark:text-white">Um banco pela tela, com API na hora.</h2>
+                <p class="mb-8 text-lg leading-8 text-gray-600 dark:text-gray-400">
+                    Crie tabelas com campos tipados, preencha com dados de teste em um clique e use pela API REST
+                    de qualquer front. Quando o projeto crescer, exporte para o seu banco de verdade.
+                </p>
+                <ul class="mb-8 grid gap-3 text-sm text-gray-700 sm:grid-cols-2 dark:text-gray-300">
+                    @foreach (var item in databaseItems)
+                    {
+                        <li class="flex items-center gap-2"><CheckIcon /> @item</li>
+                    }
+                </ul>
+                <div class="flex flex-wrap gap-2">
+                    @foreach (var format in exportFormats)
+                    {
+                        <span class="rounded-full border border-gray-200 bg-white px-3 py-1 text-xs font-medium text-gray-600 dark:border-white/10 dark:bg-white/5 dark:text-gray-300">@format</span>
+                    }
+                </div>
+            </div>
+
+            <div class="min-w-0 lg:order-1">
+                <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-theme-xl dark:border-white/10 dark:bg-gray-900" role="img" aria-label="Ilustração de uma tabela do Argos Database">
+                    <div class="flex items-center justify-between border-b border-gray-100 px-5 py-4 dark:border-white/5">
+                        <div class="flex items-center gap-2">
+                            <span class="text-sm font-semibold text-gray-900 dark:text-white">clientes</span>
+                            <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-500 dark:bg-white/10 dark:text-gray-400">4 registros</span>
+                        </div>
+                        <span class="rounded-md bg-cyan-50 px-2 py-1 font-mono text-[11px] text-cyan-700 dark:bg-cyan-500/10 dark:text-cyan-300">GET /tables/clientes/rows</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-gray-50 text-gray-500 dark:bg-white/[0.02] dark:text-gray-400">
+                                <tr>
+                                    <th class="px-5 py-2.5 font-medium">nome <span class="text-gray-400">· texto</span></th>
+                                    <th class="px-5 py-2.5 font-medium">email <span class="text-gray-400">· e-mail</span></th>
+                                    <th class="px-5 py-2.5 font-medium">ativo <span class="text-gray-400">· sim/não</span></th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100 text-gray-700 dark:divide-white/5 dark:text-gray-300">
+                                @foreach (var (name, email, active) in customers)
+                                {
+                                    <tr>
+                                        <td class="px-5 py-3 whitespace-nowrap">@name</td>
+                                        <td class="px-5 py-3 whitespace-nowrap text-gray-500 dark:text-gray-400">@email</td>
+                                        <td class="px-5 py-3">
+                                            <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium @(active ? "bg-status-succeeded/10 text-status-succeeded" : "bg-gray-100 text-gray-500 dark:bg-white/10 dark:text-gray-400")">@(active ? "sim" : "não")</span>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @* ===================== 3. Mocks ===================== *@
+    <section id="mocks" class="scroll-mt-16 py-24">
+        <div class="mx-auto grid max-w-7xl items-center gap-14 px-4 sm:px-6 lg:grid-cols-2">
+            <div>
+                <ToolEyebrow Number="03" Title="Mocks" Gradient="from-violet-500 to-fuchsia-500" />
+                <h2 class="mb-4 text-3xl font-semibold tracking-tight text-gray-900 sm:text-4xl dark:text-white">O front não precisa esperar o back.</h2>
+                <p class="mb-8 text-lg leading-8 text-gray-600 dark:text-gray-400">
+                    Desenhe a API antes de ela existir. Cada endpoint falso tem uma URL pública, vários cenários
+                    (sucesso, erro, lista vazia), atraso configurável e respostas que usam os dados da requisição.
+                </p>
+                <ul class="grid gap-3 text-sm text-gray-700 sm:grid-cols-2 dark:text-gray-300">
+                    @foreach (var item in mockItems)
+                    {
+                        <li class="flex items-center gap-2"><CheckIcon /> @item</li>
+                    }
+                </ul>
+            </div>
+
+            <div class="min-w-0 space-y-4">
+                <div class="rounded-2xl border border-gray-200 bg-white p-2 shadow-theme-lg dark:border-white/10 dark:bg-gray-900">
+                    @foreach (var (method, path, scenarios, color) in mockEndpoints)
+                    {
+                        <div class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-gray-50 dark:hover:bg-white/[0.03]">
+                            <span class="w-14 shrink-0 rounded-md px-1.5 py-0.5 text-center font-mono text-[11px] font-semibold @color">@method</span>
+                            <span class="min-w-0 flex-1 truncate font-mono text-sm text-gray-800 dark:text-gray-200">@path</span>
+                            <span class="shrink-0 text-xs text-gray-400">@scenarios</span>
+                        </div>
+                    }
+                </div>
+                <CodeWindow FileName="GET /usuarios/42 · cenário: sucesso">{
+  <span class="text-sky-300">"id"</span>: <span class="text-amber-200">"{{params.id}}"</span>,
+  <span class="text-sky-300">"nome"</span>: <span class="text-amber-200">"Maria Souza"</span>,
+  <span class="text-sky-300">"token"</span>: <span class="text-amber-200">"{{uuid}}"</span>,
+  <span class="text-sky-300">"geradoEm"</span>: <span class="text-amber-200">"{{now}}"</span>
+}</CodeWindow>
+            </div>
+        </div>
+    </section>
+
+    @* ===================== 4. Agendador ===================== *@
+    <section id="agendador" class="scroll-mt-16 border-y border-gray-200/70 bg-gray-50 py-24 dark:border-white/5 dark:bg-white/[0.015]">
+        <div class="mx-auto grid max-w-7xl items-center gap-14 px-4 sm:px-6 lg:grid-cols-2">
+            <div class="lg:order-2">
+                <ToolEyebrow Number="04" Title="Agendador" Gradient="from-teal-500 to-emerald-500" IsNew="true" />
+                <h2 class="mb-4 text-3xl font-semibold tracking-tight text-gray-900 sm:text-4xl dark:text-white">Sua URL chamada no horário certo.</h2>
+                <p class="mb-8 text-lg leading-8 text-gray-600 dark:text-gray-400">
+                    Troque aquele cron esquecido num servidor por um agendamento visível: método, cabeçalhos, corpo JSON,
+                    intervalo em horas e janela de horário. Cada chamada vira uma execução no Monitoramento.
+                </p>
+                <ul class="grid gap-3 text-sm text-gray-700 sm:grid-cols-2 dark:text-gray-300">
+                    @foreach (var item in schedulerItems)
+                    {
+                        <li class="flex items-center gap-2"><CheckIcon /> @item</li>
+                    }
+                </ul>
+            </div>
+
+            <div class="min-w-0 lg:order-1">
+                <div class="rounded-2xl border border-gray-200 bg-white p-6 shadow-theme-xl dark:border-white/10 dark:bg-gray-900" role="img" aria-label="Ilustração de um agendamento do Argos">
+                    <div class="mb-5 flex items-start justify-between gap-4">
+                        <div class="min-w-0">
+                            <p class="mb-1 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
+                                <span class="rounded-md bg-emerald-50 px-1.5 py-0.5 font-mono text-[11px] text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">POST</span>
+                                Limpar sessões expiradas
+                            </p>
+                            <p class="truncate font-mono text-xs text-gray-500 dark:text-gray-400">https://api.seuapp.com.br/cron/limpeza</p>
+                        </div>
+                        <span class="flex h-6 w-11 shrink-0 items-center rounded-full bg-brand-500 p-0.5" aria-hidden="true"><span class="ms-auto size-5 rounded-full bg-white shadow"></span></span>
+                    </div>
+
+                    <div class="mb-5 flex flex-wrap gap-2 text-xs">
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-gray-700 dark:bg-white/10 dark:text-gray-300">
+                            <svg class="size-3.5" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+                            A cada 2 horas, das 08:00 às 18:00
+                        </span>
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-gray-700 dark:bg-white/10 dark:text-gray-300">
+                            <svg class="size-3.5" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" stroke="currentColor" stroke-width="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="2" /></svg>
+                            Authorization: ••••••••
+                        </span>
+                    </div>
+
+                    <p class="mb-3 text-xs font-medium text-gray-500 dark:text-gray-400">Próximas execuções</p>
+                    <ol class="relative space-y-3 border-s border-gray-200 ps-5 dark:border-white/10">
+                        @foreach (var (time, label, state) in timeline)
+                        {
+                            <li class="relative text-sm">
+                                <span class="absolute top-1.5 -left-[25px] size-2.5 rounded-full ring-4 ring-white dark:ring-gray-900 @(state switch { "ok" => "bg-status-succeeded", "next" => "bg-brand-500", _ => "bg-gray-300 dark:bg-gray-600" })"></span>
+                                <span class="font-mono text-gray-900 dark:text-white">@time</span>
+                                <span class="ms-2 text-gray-500 dark:text-gray-400">@label</span>
+                            </li>
+                        }
+                    </ol>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @* ===================== Segurança ===================== *@
+    <section id="seguranca" class="scroll-mt-16 py-24">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6">
+            <div class="mx-auto mb-14 max-w-2xl text-center">
+                <p class="mb-3 text-sm font-semibold text-brand-500 dark:text-brand-400">Segurança</p>
+                <h2 class="mb-4 text-3xl font-semibold tracking-tight text-gray-900 sm:text-4xl dark:text-white">Cem olhos também nos seus segredos</h2>
+                <p class="text-lg text-gray-600 dark:text-gray-400">O que você entrega ao Argos é tratado como se fosse nosso.</p>
+            </div>
+            <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                @foreach (var item in security)
+                {
+                    <div class="rounded-2xl border border-gray-200 bg-white p-6 dark:border-white/10 dark:bg-gray-900">
+                        <span class="mb-5 flex size-10 items-center justify-center rounded-lg bg-brand-50 text-brand-500 dark:bg-brand-500/15 dark:text-brand-400">
+                            <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="@item.Icon" /></svg>
+                        </span>
+                        <h3 class="mb-2 font-semibold text-gray-900 dark:text-white">@item.Title</h3>
+                        <p class="text-sm leading-6 text-gray-500 dark:text-gray-400">@item.Text</p>
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+
+    @* ===================== Plano Free (do PlanLimits) ===================== *@
+    <section id="plano" class="scroll-mt-16 border-t border-gray-200/70 bg-gray-50 py-24 dark:border-white/5 dark:bg-white/[0.015]">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6">
+            <div class="mx-auto mb-14 max-w-2xl text-center">
+                <p class="mb-3 text-sm font-semibold text-brand-500 dark:text-brand-400">Plano Free</p>
+                <h2 class="mb-4 text-3xl font-semibold tracking-tight text-gray-900 sm:text-4xl dark:text-white">Tudo isso de graça</h2>
+                <p class="text-lg text-gray-600 dark:text-gray-400">Todas as ferramentas liberadas, sem cartão e sem prazo.</p>
+            </div>
+            <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                @foreach (var plan in planCards)
+                {
+                    <div class="rounded-2xl border border-gray-200 bg-white p-6 dark:border-white/10 dark:bg-gray-900">
+                        <p class="mb-5 text-sm font-semibold text-gray-900 dark:text-white">@plan.Title</p>
+                        <ul class="space-y-3 text-sm">
+                            @foreach (var (value, label) in plan.Items)
+                            {
+                                <li class="flex items-baseline justify-between gap-3 border-b border-dashed border-gray-100 pb-3 last:border-0 last:pb-0 dark:border-white/5">
+                                    <span class="text-gray-500 dark:text-gray-400">@label</span>
+                                    <span class="font-semibold whitespace-nowrap text-gray-900 dark:text-white">@value</span>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+
+    @* ===================== Chamada final ===================== *@
+    <section class="px-4 py-24 sm:px-6">
+        <div class="relative isolate mx-auto max-w-7xl overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 via-brand-500 to-cyan-500 px-6 py-16 text-center sm:px-16 sm:py-20">
+            <div class="absolute top-0 right-0 -z-10 w-full max-w-md opacity-40" aria-hidden="true"><img src="images/shape/grid-01.svg" alt="" /></div>
+            <div class="absolute bottom-0 left-0 -z-10 w-full max-w-md rotate-180 opacity-40" aria-hidden="true"><img src="images/shape/grid-01.svg" alt="" /></div>
+            <ArgosMark Size="lg" Class="mx-auto mb-6 ring-4 ring-white/20" />
+            <h2 class="mx-auto mb-4 max-w-2xl text-3xl font-semibold tracking-tight text-white sm:text-4xl">Pronto para enxergar seus processos?</h2>
+            <p class="mx-auto mb-10 max-w-xl text-lg text-white/80">Entre com o GitHub e crie o primeiro projeto. Leva menos de um minuto.</p>
+            <AuthorizeView>
+                <Authorized>
+                    <a href="@Sites.Painel" class="inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3.5 text-sm font-semibold text-brand-700 shadow-theme-md transition hover:bg-brand-50">Abrir meu painel</a>
+                </Authorized>
+                <NotAuthorized>
+                    <a href="@Sites.SignUpUrl" class="inline-flex items-center gap-2.5 rounded-xl bg-white px-6 py-3.5 text-sm font-semibold text-gray-900 shadow-theme-md transition hover:bg-brand-50">
+                        <GitHubIcon /> Começar grátis com GitHub
+                    </a>
+                </NotAuthorized>
+            </AuthorizeView>
+        </div>
+    </section>
+</main>
+
+<SiteFooter />
+
+@code {
+    private static readonly PlanLimits Free = PlanLimits.Free;
+
+    private readonly IReadOnlyList<SiteLink> links =
+    [
+        new("Monitoramento", "#monitoramento"),
+        new("Database", "#database"),
+        new("Mocks", "#mocks"),
+        new("Agendador", "#agendador"),
+        new("Plano", "#plano"),
+    ];
+
+    private readonly (string Anchor, string Title, string Short, string Icon, string Gradient)[] tools =
+    [
+        ("monitoramento", "Monitoramento", "jobs e scripts", "M3 12h4l3-8 4 16 3-8h4", "from-brand-500 to-indigo-500"),
+        ("database", "Database", "tabelas com API", "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3", "from-cyan-500 to-sky-500"),
+        ("mocks", "Mocks", "APIs falsas", "M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16", "from-violet-500 to-fuchsia-500"),
+        ("agendador", "Agendador", "chamadas no horário", "M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z", "from-teal-500 to-emerald-500"),
+    ];
+
+    private readonly (string Label, string Route, string Text, string Icon, string Color, string Bg)[] statuses =
+    [
+        ("Em andamento", "started", "Marca o início e devolve um executionId.", "M10 4v6l3 2", "text-status-running", "bg-status-running/10"),
+        ("Sucesso", "succeeded", "Fecha a execução. O Argos calcula a duração.", "M5 10.5l3 3 7-7", "text-status-succeeded", "bg-status-succeeded/10"),
+        ("Falha", "failed", "Registra o erro com o contexto que você mandar.", "M6 6l8 8M14 6l-8 8", "text-status-failed", "bg-status-failed/10"),
+    ];
+
+    private readonly string[] databaseItems =
+        ["Texto, número, sim/não, data e e-mail", "GET, POST, PATCH, PUT e DELETE", "Conexões só leitura", "Dados de teste em um clique"];
+
+    private readonly string[] exportFormats = ["PostgreSQL", "MySQL", "SQL Server", "SQLite", "MongoDB", "JSON"];
+
+    private readonly (string Name, string Email, bool Active)[] customers =
+    [
+        ("Maria Souza", "maria@exemplo.com", true),
+        ("João Lima", "joao@exemplo.com", true),
+        ("Ana Prado", "ana@exemplo.com", false),
+        ("Pedro Alves", "pedro@exemplo.com", true),
+    ];
+
+    private readonly string[] mockItems =
+        ["Rotas com :parametro", "Vários cenários por rota", "Atraso para testar loading", "{{params}}, {{query}}, {{body}}"];
+
+    private readonly (string Method, string Path, string Scenarios, string Color)[] mockEndpoints =
+    [
+        ("GET", "/usuarios", "2 cenários", "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"),
+        ("GET", "/usuarios/:id", "3 cenários", "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"),
+        ("POST", "/pedidos", "2 cenários", "bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300"),
+        ("DELETE", "/pedidos/:id", "1 cenário", "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300"),
+    ];
+
+    private readonly string[] schedulerItems =
+        ["De 1 em 1 até 24 em 24 horas", "Janela de início e fim", "Cabeçalhos criptografados", "Ativar, pausar e executar agora"];
+
+    private readonly (string Time, string Label, string State)[] timeline =
+    [
+        ("08:00", "Sucesso · 200 em 312 ms", "ok"),
+        ("10:00", "Sucesso · 200 em 287 ms", "ok"),
+        ("12:00", "próxima execução", "next"),
+        ("14:00", "agendada", "later"),
+    ];
+
+    private readonly (string Title, string Text, string Icon)[] security =
+    [
+        ("Chaves só como hash", "As API keys aparecem uma única vez. No banco fica só o hash SHA-256.", "M15 7a3 3 0 1 1-2.8 4H8v3H6v-3H4V9h8.2A3 3 0 0 1 15 7Z"),
+        ("Cabeçalhos criptografados", "O valor dos cabeçalhos do Agendador é criptografado e nunca volta para a tela.", "M5 11h14v9H5zM8 11V8a4 4 0 0 1 8 0v3"),
+        ("Rede interna protegida", "O Agendador só chama https público: endereços internos e redirecionamentos são bloqueados.", "M12 3.75 4.75 6.5v5.25c0 4.2 3 7.6 7.25 8.5 4.25-.9 7.25-4.3 7.25-8.5V6.5L12 3.75ZM9 12l2 2 4-4"),
+        ("Login sem senha", "Entrada pelo GitHub pedindo só o e-mail. Nada de acesso aos seus repositórios.", "M15 7.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM5.5 20a6.5 6.5 0 0 1 13 0"),
+    ];
+
+    private IEnumerable<(string Title, (string Value, string Label)[] Items)> planCards =>
+    [
+        ("Monitoramento", [($"{Free.MaxProjects}", "projetos"), ($"{Free.MaxExecutionsPerMonth:N0}", "execuções/mês"), ($"{Free.RetentionDays} dias", "de histórico"), ($"{Free.MaxPayloadBytes / 1024} KB", "por payload")]),
+        ("Database", [($"{Free.MaxDbTables}", "tabelas"), ($"{Free.MaxDbRowsPerTable}", "registros/tabela"), ($"{Free.MaxDbColumnsPerTable}", "campos/tabela"), ($"{Free.MaxDbConnections}", "conexões de API")]),
+        ("Mocks", [($"{Free.MaxMockEndpoints}", "endpoints"), ($"{Free.MaxMockScenariosPerEndpoint}", "cenários/endpoint"), ($"{Free.MaxMockDelayMs / 1000} s", "atraso máximo"), ($"{Free.MaxMockBodyBytes / 1024} KB", "por resposta")]),
+        ("Agendador", [($"{Free.MaxSchedules}", "agendamento"), ($"{Free.MinScheduleIntervalHours}–{Free.MaxScheduleIntervalHours} h", "intervalo"), ($"{Free.MaxScheduleHeaders}", "cabeçalhos"), ($"{Free.ScheduleTimeoutSeconds} s", "tempo limite")]),
+    ];
+}

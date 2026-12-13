@@ -1,0 +1,15 @@
+@* Bloco de código com "janela" escura (sempre escuro, nos dois temas). O conteúdo vai como está dentro do <pre>. *@
+<div class="overflow-hidden rounded-2xl bg-gray-950 shadow-theme-xl ring-1 ring-white/10">
+    <div class="flex items-center gap-2 border-b border-white/10 px-4 py-3">
+        <span class="size-3 rounded-full bg-white/15"></span>
+        <span class="size-3 rounded-full bg-white/15"></span>
+        <span class="size-3 rounded-full bg-white/15"></span>
+        <span class="ms-2 truncate font-mono text-xs text-gray-500">@FileName</span>
+    </div>
+    <pre class="custom-scrollbar overflow-x-auto p-5 text-[13px] leading-6 text-gray-300"><code>@ChildContent</code></pre>
+</div>
+
+@code {
+    [Parameter] public string? FileName { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

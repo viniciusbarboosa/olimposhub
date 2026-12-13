@@ -1,0 +1,103 @@
+@* Ilustração do painel do Argos para as landings (HTML/CSS puro, sem imagem). Dados de exemplo, marcados como ilustração. *@
+
+<figure class="relative @Class">
+    @* Brilho atrás da janela *@
+    <div class="pointer-events-none absolute -inset-x-10 -top-10 -bottom-6 -z-1 rounded-[3rem] bg-gradient-to-tr from-brand-500/25 via-indigo-400/15 to-cyan-400/25 blur-3xl dark:from-brand-500/30 dark:to-cyan-400/20" aria-hidden="true"></div>
+
+    <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-theme-xl ring-1 ring-black/5 dark:border-white/10 dark:bg-gray-900 dark:ring-white/5"
+         role="img" aria-label="Ilustração do painel do Argos com execuções de exemplo">
+        @* Barra da janela *@
+        <div class="flex items-center gap-2 border-b border-gray-100 bg-gray-50/80 px-4 py-3 dark:border-white/5 dark:bg-white/[0.02]">
+            <span class="size-2.5 rounded-full bg-gray-300 dark:bg-white/15"></span>
+            <span class="size-2.5 rounded-full bg-gray-300 dark:bg-white/15"></span>
+            <span class="size-2.5 rounded-full bg-gray-300 dark:bg-white/15"></span>
+            <span class="mx-auto flex items-center gap-1.5 rounded-md bg-white px-3 py-1 text-[11px] text-gray-400 ring-1 ring-gray-200 dark:bg-gray-900 dark:ring-white/10">
+                <svg class="size-3" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" stroke="currentColor" stroke-width="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="2" /></svg>
+                olimposhub · painel
+            </span>
+        </div>
+
+        <div class="flex">
+            @* Mini sidebar *@
+            <div class="hidden w-40 shrink-0 border-r border-gray-100 p-3 sm:block dark:border-white/5">
+                <div class="mb-3 flex items-center gap-2 px-1"><ArgosMark Size="sm" /><span class="text-xs font-semibold text-gray-800 dark:text-white/90">Argos</span></div>
+                @foreach (var (label, active) in menu)
+                {
+                    <div class="mb-1 rounded-md px-2 py-1.5 text-[11px] font-medium @(active ? "bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300" : "text-gray-500 dark:text-gray-400")">@label</div>
+                }
+            </div>
+
+            <div class="min-w-0 flex-1 p-4 sm:p-5">
+                <div class="mb-4 flex items-center justify-between">
+                    <div>
+                        <p class="text-[10px] font-medium tracking-wide text-gray-400 uppercase">Argos · Monitoramento</p>
+                        <p class="text-sm font-semibold text-gray-800 dark:text-white/90">backup-diario</p>
+                    </div>
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2 py-1 text-[10px] font-medium text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">
+                        <span class="size-1.5 animate-pulse-dot rounded-full bg-brand-500"></span> ao vivo
+                    </span>
+                </div>
+
+                <div class="mb-4 grid grid-cols-3 gap-2">
+                    @foreach (var (label, value, hint) in stats)
+                    {
+                        <div class="rounded-lg border border-gray-100 p-2.5 dark:border-white/5">
+                            <p class="text-[10px] text-gray-400">@label</p>
+                            <p class="text-base font-semibold text-gray-800 dark:text-white/90">@value</p>
+                            <p class="text-[10px] text-gray-400">@hint</p>
+                        </div>
+                    }
+                </div>
+
+                @* Barras das últimas execuções *@
+                <div class="mb-4 flex h-14 items-end gap-1 rounded-lg border border-gray-100 p-2 dark:border-white/5" aria-hidden="true">
+                    @foreach (var (height, failed) in bars)
+                    {
+                        <span class="flex-1 rounded-sm @(failed ? "bg-status-failed/80" : "bg-status-succeeded/70")" style="height:@(height)%"></span>
+                    }
+                </div>
+
+                <div class="divide-y divide-gray-100 rounded-lg border border-gray-100 dark:divide-white/5 dark:border-white/5">
+                    @foreach (var row in rows)
+                    {
+                        <div class="flex items-center gap-3 px-3 py-2 text-[11px]">
+                            <span class="inline-flex w-24 shrink-0 items-center gap-1.5 font-medium @row.Color">
+                                <svg class="size-3.5" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="@row.Icon" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                                @row.Status
+                            </span>
+                            <span class="min-w-0 flex-1 truncate font-mono text-gray-500 dark:text-gray-400">@row.Payload</span>
+                            <span class="shrink-0 text-gray-400">@row.When</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+    <figcaption class="sr-only">Ilustração com dados de exemplo.</figcaption>
+</figure>
+
+@code {
+    [Parameter] public string? Class { get; set; }
+
+    private const string Check = "M5 10.5l3 3 7-7";
+    private const string Cross = "M6 6l8 8M14 6l-8 8";
+    private const string Run = "M10 4v6l3 2";
+
+    private readonly (string, bool)[] menu =
+        [("Monitoramento", true), ("Database", false), ("Mocks", false), ("Agendador", false)];
+
+    private readonly (string, string, string)[] stats =
+        [("Execuções (mês)", "1.284", "de 5.000"), ("Sucesso", "98,2%", "últimos 7 dias"), ("Duração média", "42 s", "p95: 1 min")];
+
+    private readonly (int, bool)[] bars =
+        [(55, false), (62, false), (48, false), (70, false), (66, false), (90, true), (58, false), (61, false),
+         (52, false), (64, false), (72, false), (59, false), (40, true), (63, false), (68, false), (57, false)];
+
+    private readonly (string Status, string Color, string Icon, string Payload, string When)[] rows =
+    [
+        ("Em andamento", "text-status-running", Run, "{ \"job\": \"backup-diario\" }", "agora"),
+        ("Sucesso", "text-status-succeeded", Check, "{ \"arquivos\": 128, \"tamanhoMb\": 512 }", "1 h"),
+        ("Falhou", "text-status-failed", Cross, "{ \"erro\": \"timeout ao conectar no banco\" }", "2 h"),
+        ("Sucesso", "text-status-succeeded", Check, "{ \"arquivos\": 126, \"tamanhoMb\": 509 }", "3 h"),
+    ];
+}

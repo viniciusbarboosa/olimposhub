@@ -4,6 +4,7 @@ using OlimposHub.Infrastructure;
 using OlimposHub.Web.Auth;
 using OlimposHub.Web.Components;
 using OlimposHub.Web.Endpoints;
+using OlimposHub.Web.Hosting;
 
 // Datas e números em português (ex.: 1.234, "seg, 07/12") em qualquer servidor, inclusive no container Linux.
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo("pt-BR");
@@ -13,6 +14,8 @@ var builder = WebApplication.CreateBuilder(args);
 // ===== Serviços =====
 
 builder.Services.AddInfrastructure(builder.Configuration);
+// Endereços do site (olimposhub.tech = hub/login, argos.olimposhub.tech = Argos). Vazio em desenvolvimento.
+builder.Services.AddSingleton<SiteHosts>();
 builder.Services.AddOlimposAuthentication(builder.Configuration, builder.Environment);
 
 // Atrás do proxy reverso (Nginx/Traefik na VPS) a app recebe HTTP; o proxy informa o esquema/IP originais
@@ -39,6 +42,7 @@ await app.Services.InitializeInfrastructureAsync(applyMigrations: true);
 // ===== Pipeline HTTP (a ordem importa) =====
 
 app.UseForwardedHeaders(); // primeiro: corrige esquema/IP antes de qualquer outro middleware usar
+app.UseSiteHosts();        // cada endereço atende o que é dele (precisa vir antes do UseRouting)
 
 if (!app.Environment.IsDevelopment())
 {
@@ -49,8 +53,10 @@ if (!app.Environment.IsDevelopment())
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
 
+app.UseRouting(); // explícito: o UseSiteHosts acima troca o caminho antes de escolher a página
+
 app.UseAuthentication(); // lê o cookie e preenche HttpContext.User
-app.UseAuthorization();  // bloqueia páginas com [Authorize] (redireciona para a landing)
+app.UseAuthorization();  // bloqueia páginas com [Authorize] (redireciona para /entrar)
 app.UseAntiforgery();
 
 app.MapStaticAssets();

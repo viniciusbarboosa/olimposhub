@@ -1,0 +1,17 @@
+@* Título pequeno de cada ferramenta na landing do Argos: número + ícone com gradiente + nome. *@
+<p class="mb-5 flex items-center gap-3 text-sm font-semibold text-gray-900 dark:text-white">
+    <span class="font-mono text-xs text-gray-400">@Number</span>
+    <span class="h-px w-6 bg-gradient-to-r @Gradient" aria-hidden="true"></span>
+    <span class="bg-gradient-to-r @Gradient bg-clip-text text-transparent">@Title</span>
+    @if (IsNew)
+    {
+        <span class="rounded-full bg-brand-500 px-2 py-0.5 text-[11px] font-semibold text-white">Novo</span>
+    }
+</p>
+
+@code {
+    [Parameter, EditorRequired] public string Number { get; set; } = "";
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string Gradient { get; set; } = "from-brand-500 to-cyan-500";
+    [Parameter] public bool IsNew { get; set; }
+}

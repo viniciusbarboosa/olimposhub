@@ -1,0 +1,57 @@
+@inject SiteHosts Sites
+@* Rodapé das páginas públicas. *@
+
+<footer class="border-t border-gray-200 bg-white dark:border-white/5 dark:bg-gray-950">
+    <div class="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
+        <div class="max-w-xs">
+            <Logo />
+            <p class="mt-4 text-sm leading-6 text-gray-500 dark:text-gray-400">
+                Ferramentas para quem desenvolve, num só lugar. Um login, um plano e módulos que conversam entre si.
+            </p>
+        </div>
+
+        <div>
+            <p class="mb-4 text-sm font-semibold text-gray-900 dark:text-white">Argos</p>
+            <ul class="space-y-3 text-sm text-gray-500 dark:text-gray-400">
+                <li><a href="@Sites.ArgosLanding("#monitoramento")" class="hover:text-gray-900 dark:hover:text-white">Monitoramento</a></li>
+                <li><a href="@Sites.ArgosLanding("#database")" class="hover:text-gray-900 dark:hover:text-white">Database</a></li>
+                <li><a href="@Sites.ArgosLanding("#mocks")" class="hover:text-gray-900 dark:hover:text-white">Mocks</a></li>
+                <li><a href="@Sites.ArgosLanding("#agendador")" class="hover:text-gray-900 dark:hover:text-white">Agendador</a></li>
+            </ul>
+        </div>
+
+        <div>
+            <p class="mb-4 text-sm font-semibold text-gray-900 dark:text-white">OlimposHub</p>
+            <ul class="space-y-3 text-sm text-gray-500 dark:text-gray-400">
+                <li><a href="@Sites.Main("/#como-funciona")" class="hover:text-gray-900 dark:hover:text-white">Como funciona</a></li>
+                <li><a href="@Sites.Main("/#plano")" class="hover:text-gray-900 dark:hover:text-white">Plano Free</a></li>
+                <li><a href="@Sites.Main("/#perguntas")" class="hover:text-gray-900 dark:hover:text-white">Perguntas frequentes</a></li>
+            </ul>
+        </div>
+
+        <div>
+            <p class="mb-4 text-sm font-semibold text-gray-900 dark:text-white">Conta</p>
+            <ul class="space-y-3 text-sm text-gray-500 dark:text-gray-400">
+                <AuthorizeView>
+                    <Authorized>
+                        <li><a href="@Sites.Painel" class="hover:text-gray-900 dark:hover:text-white">Abrir painel</a></li>
+                    </Authorized>
+                    <NotAuthorized>
+                        <li><a href="@Sites.LoginPage" class="hover:text-gray-900 dark:hover:text-white">Entrar</a></li>
+                        <li><a href="@Sites.SignUpUrl" class="hover:text-gray-900 dark:hover:text-white">Criar conta com GitHub</a></li>
+                    </NotAuthorized>
+                </AuthorizeView>
+            </ul>
+        </div>
+    </div>
+
+    <div class="border-t border-gray-100 dark:border-white/5">
+        <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-6 text-xs text-gray-400 sm:flex-row sm:px-6 dark:text-gray-500">
+            <p>© @DateTime.UtcNow.Year OlimposHub. Feito no Brasil.</p>
+            <p class="flex items-center gap-1.5">
+                <svg class="size-3.5" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3.75 4.75 6.5v5.25c0 4.2 3 7.6 7.25 8.5 4.25-.9 7.25-4.3 7.25-8.5V6.5L12 3.75Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /></svg>
+                Login com GitHub pedindo só o seu e-mail
+            </p>
+        </div>
+    </div>
+</footer>

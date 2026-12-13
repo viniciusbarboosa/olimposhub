@@ -4,11 +4,11 @@
 
 ## Resumo e estado atual
 
-O OlimposHub (Argos) está no ar em https://argos.olimposhub.tech: em 06/12/2026 o endpoint `/api/health` respondeu `{"status":"ok"}` e os 5 containers subiram. Este documento registra, em ordem, como a VPS foi preparada e como o sistema foi publicado, para o Claude Code continuar o trabalho.
+O OlimposHub está no ar em https://olimposhub.tech (landing e login) e https://argos.olimposhub.tech (o Argos), desde 13/12/2026 (seção "Endereços" no fim). Em 06/12/2026, na primeira publicação, o endpoint `/api/health` respondeu `{"status":"ok"}` e os 5 containers subiram. Este documento registra, em ordem, como a VPS foi preparada e como o sistema foi publicado, para o Claude Code continuar o trabalho.
 
-- **Sistema:** solução .NET com 5 projetos (`Api`, `Application`, `Domain`, `Infrastructure`, `Web`), feita com o Claude Code; Blazor na Web, login com GitHub, Postgres para usuários e Mongo para projetos, chaves e execuções.
+- **Sistema:** solução .NET com 6 projetos (`Api`, `Application`, `Domain`, `Infrastructure`, `Web`, `Worker`), feita com o Claude Code; Blazor na Web, login com GitHub, Postgres para usuários e Mongo para projetos, chaves e execuções.
 - **Confirmado:** build das imagens `olimposhub-web` e `olimposhub-api`, Postgres e Mongo `healthy`, migration `20261205005427_InitialUserProfiles` aplicada, índices do Mongo verificados, HTTPS respondendo no domínio.
-- **Ainda não confirmado:** o login completo com GitHub no navegador. O log da Web registrou o início do desafio de autenticação (`GitHub was challenged`), mas o retorno ao painel não foi verificado.
+- **Login com GitHub:** em uso pelo dono. Desde 13/12/2026 o callback é `https://olimposhub.tech/signin-github`.
 - **Método de envio:** `tar` + `scp` pelo script `enviar.ps1`, sem GitHub e sem `git clone`.
 
 ## Infraestrutura
@@ -25,12 +25,12 @@ O Traefik envia `/api` para a Api e o resto para a Web; os bancos só são alcan
 |Servidor|VPS Hostinger, host `srv2129194`, Ubuntu 26.04.1 LTS, 7,7 GiB de RAM e 2 GiB de swap|
 |IP|`187.41.119.192`|
 |Domínio|`olimposhub.tech` (grátis no 1º ano, registrado na Hostinger)|
-|Endereço do sistema|`https://argos.olimposhub.tech`|
-|DNS|registros `A` (TTL 300) para o IP da VPS; o subdomínio `argos` resolve para ele|
+|Endereços|`https://olimposhub.tech` (landing + login) e `https://argos.olimposhub.tech` (Argos + API); `www` redireciona|
+|DNS|registros `A` (TTL 300) de `@`, `www` e `argos` para o IP da VPS; sem `AAAA`|
 |Firewall|`ufw` ativo, liberando 22 (SSH), 80 e 443|
 |Docker|Docker CE 29.10.1 e Compose 5.8.1, instalados pelo repositório oficial apt|
 |Pasta no servidor|`/opt/olimposhub`|
-|Containers|`olimpos-traefik` (`traefik:v3.6`), `olimpos-web`, `olimpos-api`, `olimpos-postgres` (`postgres:17-alpine`), `olimpos-mongo` (`mongo:8`)|
+|Containers|`olimpos-traefik` (`traefik:v3.6`), `olimpos-web`, `olimpos-api`, `olimpos-worker` (Agendador, sem porta), `olimpos-postgres` (`postgres:17-alpine`), `olimpos-mongo` (`mongo:8`)|
 |Volumes|`olimposhub_postgres_data`, `olimposhub_mongo_data`, `olimposhub_dataprotection_keys`, `olimposhub_letsencrypt`|
 |Rede|`olimposhub_default`; Web e Api escutam na 8080 interna e os bancos não publicam porta|
 
@@ -46,7 +46,7 @@ A ordem abaixo foi a usada em 06/12/2026. Os comandos marcados "servidor" rodam 
 6. **Swap de 2 GB e pasta (servidor):** `fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile`, linha `/swapfile none swap sw 0 0` em `/etc/fstab`, `mkdir -p /opt/olimposhub`. O `free -h` confirmou 7,7 GiB de RAM e 2,0 GiB de swap. Depois, `reboot`.
 7. **Script de envio (PC):** `enviar.ps1` criado na raiz do projeto (onde está o `docker-compose.prod.yml`). Ele recusa arquivos essenciais vazios, empacota o código sem `.git`, `.vs`, `bin`, `obj`, `node_modules`, `.env`, `uploads` e `appsettings.Development.json`, envia por `scp` e extrai em `/opt/olimposhub`.
 8. **Primeiro envio (PC):** `powershell -ExecutionPolicy Bypass -File .\enviar.ps1`. O pacote de 8,6 MB subiu; o script avisou "Sem .env ainda", que era o esperado.
-9. **OAuth App do GitHub de produção:** criado com Homepage `https://argos.olimposhub.tech` e callback `https://argos.olimposhub.tech/signin-github`; o Client ID e o Client secret foram para o `.env` do servidor.
+9. **OAuth App do GitHub de produção:** criado com Homepage `https://argos.olimposhub.tech` e callback `https://argos.olimposhub.tech/signin-github`; o Client ID e o Client secret foram para o `.env` do servidor. *(Trocado em 13/12/2026 para `https://olimposhub.tech`: veja a última seção.)*
 10. **`.env` no servidor:** copiado de `.env.example`; `DOMAIN` e as duas senhas dos bancos preenchidos por `sed` com `openssl rand -hex 24`; e-mail do Let's Encrypt e chaves do GitHub preenchidos no `nano`; `chmod 600 .env`.
 11. **Subir (servidor):** `cd /opt/olimposhub && docker compose -f docker-compose.prod.yml up -d --build`. Criou a rede `olimposhub_default`, quatro volumes e os cinco containers.
 12. **Verificar (servidor):** `docker compose -f docker-compose.prod.yml ps`, `logs web` e `curl https://argos.olimposhub.tech/api/health`, que respondeu `{"status":"ok"}`.
@@ -60,7 +60,8 @@ Em desenvolvimento, as chaves ficam no User Secrets do projeto Web (no PC, fora 
 |   |   |   |
 |---|---|---|
 |Variável|Para que serve|Como foi preenchida|
-|`DOMAIN`|nome que o Traefik atende e para o qual emite o HTTPS|`argos.olimposhub.tech`|
+|`DOMAIN`|domínio principal: landing do hub e login central|`olimposhub.tech`|
+|`ARGOS_DOMAIN`|endereço do Argos (sistema e API); subdomínio do `DOMAIN`|`argos.olimposhub.tech`|
 |`ACME_EMAIL`|e-mail usado no cadastro do Let's Encrypt|e-mail do autor|
 |`POSTGRES_PASSWORD`|senha do Postgres|gerada com `openssl rand -hex 24`|
 |`MONGO_PASSWORD`|senha do Mongo|gerada com `openssl rand -hex 24`|
@@ -77,7 +78,7 @@ Em desenvolvimento, as chaves ficam no User Secrets do projeto Web (no PC, fora 
 |`Authentication:GitHub:ClientId`|`Authentication__GitHub__ClientId`|
 |`Authentication:GitHub:ClientSecret`|`Authentication__GitHub__ClientSecret`|
 
-No PC, as conexões apontam para `localhost` (Postgres e Mongo em portas locais); no servidor, o compose monta as conexões com o nome dos containers e as senhas do `.env`. O OAuth App de desenvolvimento tem callback em `localhost`, por isso o de produção é outro app, com callback em `https://argos.olimposhub.tech/signin-github`.
+No PC, as conexões apontam para `localhost` (Postgres e Mongo em portas locais); no servidor, o compose monta as conexões com o nome dos containers e as senhas do `.env`. O OAuth App de desenvolvimento tem callback em `localhost`, por isso o de produção é outro app, com callback em `https://olimposhub.tech/signin-github` (antes de 13/12/2026 era no endereço do Argos).
 
 Regras do `.env`: nunca vai para o Git nem para o pacote de envio; as senhas dos bancos usam só letras e números (entram na connection string); a senha de um banco só vale na primeira criação do volume, então trocar no `.env` depois não muda a senha já gravada no banco.
 
@@ -98,7 +99,8 @@ Comandos no servidor (`ssh root@187.41.119.192`, pasta `/opt/olimposhub`):
 |Quero|Comando|
 |ver o estado dos containers|`docker compose -f docker-compose.prod.yml ps`|
 |ver logs da Web|`docker compose -f docker-compose.prod.yml logs web \| tail -n 30`|
-|acompanhar logs ao vivo (Ctrl+C sai)|`docker compose -f docker-compose.prod.yml logs -f web api`|
+|acompanhar logs ao vivo (Ctrl+C sai)|`docker compose -f docker-compose.prod.yml logs -f web api worker`|
+|ver logs do Agendador|`docker compose -f docker-compose.prod.yml logs --tail 100 worker`|
 |reiniciar um serviço|`docker compose -f docker-compose.prod.yml restart web`|
 |testar a saúde da API|`curl https://argos.olimposhub.tech/api/health`|
 |ver memória do servidor|`free -h`|
@@ -138,3 +140,29 @@ O deploy já está feito; o trabalho agora é evoluir o sistema e republicar. Ao
 - Ambiente da VPS: Ubuntu 26.04.1, Docker CE 29.10.1 com Compose 5.8.1, imagens `postgres:17-alpine`, `mongo:8` e `traefik:v3.6`; fuso America/Sao_Paulo; o acesso é por SSH como root com senha (chave SSH está nas pendências).
 
 O autor prefere avançar devagar, passo a passo, e receber arquivos completos em vez de trechos soltos.
+## Endereços: hub + Argos com login único (dez/2026)
+
+| Endereço | O que mostra |
+|---|---|
+| `olimposhub.tech/` | landing do OlimposHub |
+| `olimposhub.tech/entrar` | login central (GitHub volta em `/signin-github`) |
+| `olimposhub.tech/painel` (e outras telas do sistema) | redireciona para `argos.olimposhub.tech/...` |
+| `www.olimposhub.tech/...` | redireciona para `olimposhub.tech/...` (Traefik) |
+| `argos.olimposhub.tech/` | landing do Argos |
+| `argos.olimposhub.tech/painel`, `/projetos`... | o sistema |
+| `argos.olimposhub.tech/entrar` | redireciona para o login central e volta para o Argos |
+| `argos.olimposhub.tech/api/...` | API (chaves e endpoints mostrados no painel usam este endereço) |
+
+Como funciona: a Web atende os dois nomes e separa pelo endereço (`Web/Hosting/SiteHosts.cs` + `SiteHostsMiddleware.cs`, variáveis `Sites__MainHost`/`Sites__ArgosHost` montadas no compose a partir de `DOMAIN`/`ARGOS_DOMAIN`). O cookie de login (`olimpos.session`) e o do tema são gravados para `.olimposhub.tech`: o mesmo login vale no hub, no Argos e nos próximos módulos (ex.: `hermes.olimposhub.tech`).
+
+Passos (feitos uma vez):
+
+1. **DNS:** registros `A` de `@`, `www` e `argos` apontando para a VPS.
+2. **`.env` do servidor:** `DOMAIN=olimposhub.tech` e `ARGOS_DOMAIN=argos.olimposhub.tech` (sem a segunda o compose não sobe).
+3. **OAuth App de produção no GitHub:** Homepage `https://olimposhub.tech` e callback `https://olimposhub.tech/signin-github` (sempre o domínio principal; o Argos manda o login para lá). Sem isso o GitHub mostra "The redirect_uri is not associated with this application".
+4. **PC:** `.\enviar.ps1`. O Traefik emite os certificados sozinho (até 1 minuto; nesse intervalo o navegador pode mostrar "não seguro").
+5. **Conferir:** `curl.exe -I https://olimposhub.tech` (200), `curl.exe -I https://argos.olimposhub.tech` (200, landing do Argos) e `curl.exe https://argos.olimposhub.tech/api/health`.
+
+Efeito: todo mundo entra de novo uma vez (o cookie de login mudou de nome e de domínio).
+
+Novo módulo no futuro (ex.: Hermes): registro `A` do subdomínio, rota no Traefik e um `Sites:HermesHost` no mesmo esquema; o login já serve.

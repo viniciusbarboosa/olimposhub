@@ -1,0 +1,72 @@
+@inject SiteHosts Sites
+@* Header das páginas públicas (landing do OlimposHub, do Argos e login). Fixo no topo, com fundo desfocado. *@
+
+<header class="sticky top-0 z-50 border-b border-gray-200/70 bg-white/75 backdrop-blur-lg dark:border-white/5 dark:bg-gray-950/70">
+    <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+        <div class="flex items-center gap-3">
+            <a href="@Sites.Main("/")" aria-label="OlimposHub: página inicial"><Logo /></a>
+            @if (Product == "argos")
+            {
+                <span class="hidden h-6 w-px bg-gray-200 sm:block dark:bg-gray-800" aria-hidden="true"></span>
+                <a href="@Sites.ArgosLanding()" class="hidden items-center gap-2 text-sm font-semibold text-gray-800 sm:inline-flex dark:text-white/90">
+                    <ArgosMark Size="sm" /> Argos
+                </a>
+            }
+        </div>
+
+        <nav class="hidden items-center gap-1 lg:flex" aria-label="Seções">
+            @foreach (var link in Links)
+            {
+                <a href="@link.Href" class="rounded-lg px-3 py-2 text-sm font-medium text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-white">@link.Label</a>
+            }
+        </nav>
+
+        <div class="flex items-center gap-2">
+            <ThemeToggle Class="size-10" />
+            <AuthorizeView>
+                <Authorized>
+                    <a href="@Sites.Painel" class="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600">
+                        Abrir painel
+                        <svg class="size-4" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                    </a>
+                </Authorized>
+                <NotAuthorized>
+                    <a href="@Sites.LoginPage" class="hidden rounded-lg px-3 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-100 sm:inline-flex dark:text-gray-300 dark:hover:bg-white/5">Entrar</a>
+                    <a href="@Sites.SignUpUrl" class="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-gray-900 px-3.5 py-2.5 sm:px-4 text-sm font-medium text-white shadow-theme-xs transition hover:bg-gray-800 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-100">
+                        <GitHubIcon Class="size-4" /> <span class="sm:hidden">Começar</span><span class="hidden sm:inline">Começar grátis</span>
+                    </a>
+                </NotAuthorized>
+            </AuthorizeView>
+
+            @if (Links.Count > 0)
+            {
+                @* Menu do celular: usa o mesmo mecanismo de dropdown do sistema (wwwroot/js/olimpos.js). *@
+                <div class="relative lg:hidden" data-dropdown>
+                    <button type="button" data-dropdown-trigger aria-expanded="false" aria-label="Abrir menu"
+                            class="flex size-10 items-center justify-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-100 dark:border-gray-800 dark:text-gray-300 dark:hover:bg-white/5">
+                        <svg class="size-5" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+                    </button>
+                    <div class="invisible absolute right-0 mt-2 w-56 origin-top-right scale-95 rounded-xl border border-gray-200 bg-white p-2 opacity-0 shadow-theme-lg transition dropdown-open:visible dropdown-open:scale-100 dropdown-open:opacity-100 dark:border-gray-800 dark:bg-gray-900">
+                        @foreach (var link in Links)
+                        {
+                            <a href="@link.Href" data-dropdown-trigger class="block rounded-lg px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5">@link.Label</a>
+                        }
+                        <AuthorizeView>
+                            <NotAuthorized>
+                                <a href="@Sites.LoginPage" class="mt-1 block rounded-lg border-t border-gray-100 px-3 py-2 text-sm font-medium text-gray-900 hover:bg-gray-100 dark:border-gray-800 dark:text-white dark:hover:bg-white/5">Entrar</a>
+                            </NotAuthorized>
+                        </AuthorizeView>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</header>
+
+@code {
+    /// <summary>"hub" (padrão) ou "argos": mostra a marca do produto ao lado do logo.</summary>
+    [Parameter] public string Product { get; set; } = "hub";
+
+    /// <summary>Links do menu (âncoras da própria página ou outras páginas).</summary>
+    [Parameter] public IReadOnlyList<SiteLink> Links { get; set; } = [];
+}

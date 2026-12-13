@@ -20,15 +20,14 @@ Veja também: [[Ideias e Decisões]], [[Deploy Hostinger KVM 2]].
 |---|---|
 | Back-end | Na própria `OlimposHub.Api`, em `/api/v1/hermes/...` (serviços em `Application/Hermes` e `Infrastructure/Hermes`); sem projeto novo |
 | Front | Pasta própria no repo (ex.: `frontends/hermes`) com Next.js + shadcn/ui |
-| Endereço | Mesmo domínio, em `/hermes` (subdomínio complica o cookie e pede outra regra/certificado no Traefik) |
-| Login | Continua só na Web: sem sessão, o Next manda para `/auth/login?returnUrl=/hermes` |
+| Endereço | **`hermes.olimposhub.tech`** (decisão do dono, dez/2026). O login compartilhado entre subdomínios já existe desde a [[Entrega 7 - Landings, Tema e Endereços]] |
+| Login | Central em `olimposhub.tech`: sem sessão, o Hermes manda para `https://olimposhub.tech/entrar?ReturnUrl=https://hermes.olimposhub.tech/...` |
 
 ### O ponto de atenção: login compartilhado
-A Api precisa **ler o cookie que a Web criou**:
-- mesmo `DataProtection` nas duas (mesma pasta de chaves → volume compartilhado no compose + mesmo `SetApplicationName`);
-- mesmo nome de cookie.
-
-É pouca configuração, mas tem que ser feita **antes** da primeira tela do Hermes.
+Já pronto do lado da Web: o cookie `olimpos.session` vale em `.olimposhub.tech`. Falta, quando o Hermes começar:
+- a Api (que serve o back-end do Hermes) **ler esse cookie**: `AddCookie` com o mesmo nome e o volume `dataprotection_keys` montado (o `SetApplicationName("OlimposHub")` já vem do `AddInfrastructure`);
+- `Sites:HermesHost` no `SiteHosts`, para os links e o retorno do login aceitarem o novo endereço;
+- registro `A` de `hermes` no DNS e a regra no Traefik.
 
 ### Outros cuidados
 - **Visual misturado:** Argos com cara de TailAdmin, Hermes com cara de shadcn. Dá para aproximar trazendo as cores/raios do shadcn para o Blazor.
@@ -38,7 +37,7 @@ A Api precisa **ler o cookie que a Web criou**:
 ## Deploy na VPS (é simples)
 
 **Opção recomendada: Next estático (`output: 'export'`) servido pela Api.**
-- `next.config`: `output: 'export'` + `basePath: '/hermes'`.
+- `next.config`: `output: 'export'` (sem `basePath`: o Hermes tem subdomínio próprio).
 - O `npm run build` gera HTML/JS/CSS em `out/`; a Api serve esses arquivos em `wwwroot/hermes`.
 - **Nenhum container novo, nenhum Node rodando em produção.**
 - Perde SSR/Server Components; para painel atrás de login não faz falta.
@@ -55,7 +54,7 @@ A Api precisa **ler o cookie que a Web criou**:
    ```
    E o estágio final copia `out/` para `wwwroot/hermes`.
 2. **`enviar.ps1`**: incluir `.next` e `out` na lista de exclusões (ele já exclui `node_modules`).
-3. **Traefik, compose e `.env`**: nada muda (`/hermes` cai na Api, que já está roteada).
+3. **Traefik, compose e `.env`**: nova regra ``Host(`hermes.${DOMAIN}`)`` apontando para a Api e o registro `A` de `hermes` no DNS. Com subdomínio próprio, o `basePath` do Next não é necessário.
 
 ### Na prática
 - A VPS **não precisa de Node instalado**: o build roda dentro do Docker (`docker compose up -d --build`, que o `enviar.ps1` já executa).
