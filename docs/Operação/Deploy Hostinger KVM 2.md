@@ -17,6 +17,7 @@ atualizado: 2026-12-06
 | `olimpos-traefik` | recebe 80/443, gera e renova o HTTPS, manda `/api` para a Api e o resto para a Web | 256 MB |
 | `olimpos-web` | interface Blazor (login, painel, projetos) | 512 MB |
 | `olimpos-api` | recebe as execuções (`/api/v1/argos/...`) | 384 MB |
+| `olimpos-worker` | Agendador: chama as URLs dos usuários no horário (sem porta, sem Traefik; usa as mesmas chaves `dataprotection_keys` da Web) | 256 MB |
 | `olimpos-postgres` | usuários | 512 MB |
 | `olimpos-mongo` | projetos, chaves, execuções | 1 GB |
 
@@ -283,7 +284,7 @@ docker exec -i olimpos-mongo mongorestore --archive --gzip --drop \
 | Quero... | Comando |
 |---|---|
 | ver o estado | `docker compose -f docker-compose.prod.yml ps` |
-| ver logs ao vivo | `docker compose -f docker-compose.prod.yml logs -f web api` |
+| ver logs ao vivo | `docker compose -f docker-compose.prod.yml logs -f web api worker` |
 | ver uso de memória/CPU | `docker stats` |
 | reiniciar um serviço | `docker compose -f docker-compose.prod.yml restart web` |
 | parar tudo (mantém os dados) | `docker compose -f docker-compose.prod.yml down` |
@@ -306,6 +307,8 @@ docker exec -i olimpos-mongo mongorestore --archive --gzip --drop \
 | Erro de autenticação no Postgres/Mongo depois de trocar a senha no `.env` | a senha só é aplicada na **primeira** criação do volume | volte a senha antiga no `.env`, ou troque dentro do banco (`ALTER USER olimpos PASSWORD '...'` no psql) |
 | Todo mundo deslogado após deploy | o volume `dataprotection_keys` foi apagado | não use `down -v`; o volume é recriado e cada usuário loga de novo uma vez |
 | API responde 429 | limite do plano Free (5.000/mês) ou mais de 120 chamadas/minuto na mesma chave | esperado; o corpo da resposta diz qual dos dois |
+| Tela do Agendador diz "o agendador está parado" | container `olimpos-worker` caiu ou não subiu | `docker compose -f docker-compose.prod.yml logs worker`; ao voltar, cada agendamento roda uma vez e segue a agenda |
+| Agendamento falha com "não foi possível abrir o valor salvo do cabeçalho" | o volume `dataprotection_keys` foi apagado (ou o Worker não está montando o mesmo volume da Web) | confira o `volumes:` do `worker` no compose; depois o usuário edita o agendamento e digita o valor de novo |
 | Disco enchendo | imagens antigas | `docker image prune -f` (os logs já são rotacionados: no máximo 30 MB por container) |
 
 ---

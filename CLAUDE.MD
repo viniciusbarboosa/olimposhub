@@ -18,13 +18,14 @@ Você está trabalhando no **OlimposHub**, um ecossistema SaaS modular para dese
 - **Hospedagem Alvo:** VPS Hostinger KVM 2 (2 vCPUs, 8 GB RAM) com Ubuntu 24.04, Docker Compose e proxy reverso (Nginx/Traefik) com HTTPS. Mantenha o consumo de memória e CPU baixo.
 
 ## 2. Arquitetura (Monólito Modular Enxuto)
-Respeite estritamente a separação dos 5 projetos existentes em `src/` e **NÃO** crie dependências circulares nem projetos extras (`Worker` ou `Shared` estão adiados):
+Respeite estritamente a separação dos 6 projetos existentes em `src/` e **NÃO** crie dependências circulares nem projetos extras (`Shared` está adiado):
 
 - `src/OlimposHub.Domain`: Entidades puras, enums e regras de domínio. Zero dependências externas.
 - `src/OlimposHub.Application`: Interfaces de serviço (`IUserSyncService`), DTOs e casos de uso. Depende apenas de `Domain`.
 - `src/OlimposHub.Infrastructure`: `OlimposDbContext` (PostgreSQL), repositórios e implementação de serviços. Depende de `Application` e `Domain`.
 - `src/OlimposHub.Api`: Endpoints REST versionados (`/api/v1/...`) para ingestão de dados do Argos. Depende de `Application` e `Infrastructure`.
 - `src/OlimposHub.Web`: Interface Blazor Web App, páginas, layouts Tailwind e fluxo de Login/Logout OAuth. Depende de `Application` e `Infrastructure`.
+- `src/OlimposHub.Worker`: tarefas em segundo plano (*Worker Service*, sem HTTP/porta). Hoje roda o Argos Agendador. Depende de `Application` e `Infrastructure` (chama `AddInfrastructure` igual Web/Api).
 
 ## 3. Modelo de Dados e Papéis (SEM Workspaces)
 - **Não existe conceito de Workspace.** Projetos pertencem diretamente ao usuário (`UserId`).
@@ -41,7 +42,10 @@ Respeite estritamente a separação dos 5 projetos existentes em `src/` e **NÃO
 
 ## 4. Segurança e Boas Práticas
 - Nunca salve `ClientSecret` ou senhas no `appsettings.json` (use User Secrets localmente e variáveis de ambiente no Docker).
-- No `OlimposHub.Web`, configure `UseForwardedHeaders` e `DataProtection` persistido em disco para funcionar atrás do proxy reverso da Hostinger.
+- No `OlimposHub.Web`, configure `UseForwardedHeaders` para funcionar atrás do proxy reverso da Hostinger.
+- `DataProtection` é configurado no `AddInfrastructure` (`SetApplicationName("OlimposHub")` + `DataProtection:KeysPath`): cookie de login **e** segredos do usuário (`ISecretProtector`). Web e Worker precisam das **mesmas chaves** (Docker: volume `dataprotection_keys` em `/app/keys` nos dois).
+- Segredo do usuário guardado no banco (ex.: cabeçalhos do Agendador) → `ISecretProtector.Protect`; nunca devolver o valor para a tela, nunca logar.
+- URL escolhida pelo usuário e chamada pelo servidor → proteção SSRF obrigatória (`ScheduleRequestRules` + `SafeSchedulerHttp`: IP conferido na conexão, sem seguir redirecionamento).
 - **Tudo que lê ou escreve dados precisa aguentar volume grande** (regra do dono do projeto), mesmo que o plano Free hoje limite a quantidade:
   - Listagens sempre paginadas no banco (`Limit` com teto no servidor; preferir cursor/keyset a `Skip` quando o volume crescer), nunca carregar coleção inteira para filtrar/paginar em memória.
   - Toda consulta nova com índice que cubra filtro + ordenação (criar em `EnsureIndexesAsync`).
@@ -55,6 +59,7 @@ Respeite estritamente a separação dos 5 projetos existentes em `src/` e **NÃO
 - Rodar a Web (Blazor): `dotnet run --project src/OlimposHub.Web` (http://localhost:5200)
 - CSS (Tailwind): o build do `OlimposHub.Web` já roda `npm ci` + `npm run css:build` (precisa de **Node.js**). Para editar estilos com recarga: `npm run css:watch` dentro de `src/OlimposHub.Web`. Build sem Node: `-p:SkipTailwind=true`.
 - Rodar a API: `dotnet run --project src/OlimposHub.Api` (http://localhost:5043; exemplos em `OlimposHub.Api.http`; OpenAPI em `/openapi/v1.json` apenas em Development)
+- Rodar o Worker (Agendador): `dotnet run --project src/OlimposHub.Worker` (User Secrets próprios com `ConnectionStrings:Mongo`/`Postgres`; sem ele a tela do Agendador avisa "o agendador está parado").
 - Secrets locais: `dotnet user-secrets set "<Chave>" "<valor>" --project src/OlimposHub.Web`
   - GitHub OAuth: `Authentication:GitHub:ClientId` e `Authentication:GitHub:ClientSecret` (Docker: `Authentication__GitHub__ClientId`/`__ClientSecret`). Callback no GitHub: `<url-base>/signin-github`. Sem as chaves, em Development a app sobe e o botão de login mostra aviso; em Production a app não sobe.
   - DataProtection em produção: `DataProtection__KeysPath=/caminho/do/volume` (senão todo deploy desloga os usuários).
@@ -90,7 +95,7 @@ Respeite estritamente a separação dos 5 projetos existentes em `src/` e **NÃO
 - **Plano:** limites em `Domain/Plans/PlanLimits.cs` (Free: 3 projetos, 5.000 execuções/mês, 7 dias, 16 KB). Toda leitura de limite passa por `IPlanService.GetLimitsAsync` (ponto de entrada do plano Pro). Contador mensal atômico em `usage_monthly` (upsert com `executions < limite`; DuplicateKey = limite atingido).
 - **E-mail de falha:** `IEmailSender`/`SmtpEmailSender`/`FailureEmailTemplate` prontos; registro na DI e envio em `FailureNotificationService` **comentados** (passos no próprio arquivo). Flag por projeto: `NotifyOnFailure`.
 - Telas: `Pages/App/Painel.razor`, `Projetos.razor`, `ProjetoNovo.razor`, `ProjetoDetalhe.razor`; componentes em `Components/Argos` e `Components/Shared`.
-- **Identidade Argos:** sidebar tem o bloco do produto (`ArgosMark`) com Monitoramento (`/projetos`), Database (`/database`) e Mocks (`/mocks`); "Novo projeto" fica só na tela Projetos. Header mostra "Você está no Argos"; páginas do Argos usam `PageHeader Eyebrow="Argos · ..."`.
+- **Identidade Argos:** sidebar tem o bloco do produto (`ArgosMark`) com Monitoramento (`/projetos`), Database (`/database`), Mocks (`/mocks`) e Agendador (`/agendador`); "Novo projeto" fica só na tela Projetos. Header mostra "Você está no Argos"; páginas do Argos usam `PageHeader Eyebrow="Argos · ..."`.
 
 ## 8.1 Argos Database (mini banco para iniciantes)
 - Mongo: `db_tables` (campos embutidos com Id estável `c_xxxxxxxx`; renomear não mexe nos dados), `db_rows` (`values` indexado pelo **Id do campo**), `db_connections` (chave `argosdb_` + SHA-256, prefixo 14).
@@ -109,6 +114,16 @@ Respeite estritamente a separação dos 5 projetos existentes em `src/` e **NÃO
 - Escolha do cenário e marcadores (`{{params.x}}`, `{{query.x}}`, `{{body.x}}`, `{{uuid}}`, `{{now}}`, `{{timestamp}}`, `{{random}}`, valor escapado para JSON) em `Application/Argos/Mocks/MockRuntime.cs`, **o mesmo código** usado pela Api e pelo testador da tela. Forçar: `?_cenario=` ou header `X-Argos-Cenario`.
 - Limites Free em `PlanLimits`: 10 endpoints, 5 respostas, atraso máx. **3 s** (mantenha baixo: segura conexão aberta), corpo 16 KB. A Api volta a limitar o atraso ao responder.
 - Serviço único `ArgosMocksService` implementa `IArgosMocksService` (tela) e `IMockRuntimeService` (Api). Telas em `Pages/App/Mocks/`, componentes em `Components/Argos/Mocks/`.
+
+## 8.3 Argos Agendador (chama uma URL a cada N horas)
+- Mongo: `schedules` (cabeçalhos com Id estável `h_xxxxxxxx` e valor **criptografado**; `runRequestedAt` só existe com pedido pendente → índice esparso) e `worker_heartbeats` (sinal de vida; >2 min sem sinal = tela avisa).
+- Horários em `Domain/Argos/Scheduler/ScheduleTiming.cs` (puro, fuso do Argos): sem fim = contínuo a partir da âncora (`AnchorUtc`, muda só se o horário mudar); com fim = janela diária (fim < início passa da meia-noite).
+- Limites Free em `PlanLimits`: 1 agendamento, intervalo 1–24 h, 10 cabeçalhos, tempo limite 30 s. Cada chamada **conta como execução do mês**.
+- Tela: `ArgosSchedulerService` (`IArgosSchedulerService`). Editar grava só a configuração (`$set`), nunca o resumo da última execução (escrito pelo Worker). "Executar agora": no máximo 1 por minuto.
+- Worker (`Worker/Scheduler/SchedulerWorker.cs`, a cada 20 s, até 10 em paralelo) usa `ScheduleRunner`: reserva atômica (update filtrando o `nextRunAt` antigo), `IExecutionIngestionService.StartAsync/FinishAsync` no projeto escolhido (integração com o Monitoramento), cabeçalhos abertos só em memória. Sucesso = 2xx; não segue redirecionamento. Worker parado → ao voltar roda 1x e segue a agenda.
+- Projeto apagado → agendamentos dele são desativados (não apagados).
+- "Avisar por e-mail quando falhar": flag `NotifyOnFailure` já salva e repassada ao `FailureNotificationService` (tela mostra "Disponível em breve").
+- Telas em `Pages/App/Scheduler/`, componentes em `Components/Argos/Scheduler/`. Deploy: serviço `worker` no `docker-compose.prod.yml` (sem porta/Traefik, `stop_grace_period` 45 s).
 
 ## 9. Estado Atual (divergências conhecidas das regras acima)
 - Plano Pro / Stripe / tabelas `plans` e `subscriptions` ainda não existem (todos são Free).

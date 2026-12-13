@@ -113,6 +113,9 @@ public sealed class ProjectService(ArgosMongoContext mongo, IPlanService plans) 
         if (result.DeletedCount == 0) return false;
         await mongo.ApiKeys.DeleteManyAsync(k => k.ProjectId == projectId, ct);
         await mongo.Executions.DeleteManyAsync(e => e.ProjectId == projectId, ct);
+        // Agendamentos que gravavam neste projeto param (não são apagados: o usuário escolhe outro projeto e reativa).
+        await mongo.Schedules.UpdateManyAsync(s => s.ProjectId == projectId && s.UserId == userId,
+            Builders<Domain.Argos.Scheduler.Schedule>.Update.Set(s => s.Enabled, false), cancellationToken: ct);
         return true;
     }
 

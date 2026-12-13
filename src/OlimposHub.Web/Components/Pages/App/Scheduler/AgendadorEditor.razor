@@ -1,0 +1,467 @@
+@page "/agendador/novo"
+@page "/agendador/{Id:guid}"
+@inject IArgosSchedulerService Scheduler
+@inject ArgosOptions ArgosOptions
+@inject NavigationManager Navigation
+
+<PageTitle>@(IsNew ? "Novo agendamento" : "Editar agendamento") | Argos</PageTitle>
+
+<PageHeader Eyebrow="Argos · Agendador" Title="@(IsNew ? "Novo agendamento" : savedName ?? "Agendamento")"
+            Subtitle="@(IsNew ? "Diga qual URL chamar e de quanto em quanto tempo." : null)"
+            ParentText="Agendador" ParentHref="/agendador" />
+
+@if (overview is null || (!IsNew && !loaded))
+{
+    <p class="py-20 text-center text-sm text-gray-400">Carregando…</p>
+}
+else if (!IsNew && notFound)
+{
+    <div class="max-w-2xl rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">
+        <p class="mb-3 text-sm text-gray-600 dark:text-gray-400">Agendamento não encontrado (pode ter sido apagado).</p>
+        <a href="/agendador" class="text-sm font-medium text-brand-500 hover:text-brand-600">Ver meus agendamentos</a>
+    </div>
+}
+else if (IsNew && !overview.CanCreate)
+{
+    <div class="max-w-2xl rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">
+        <h2 class="mb-2 text-lg font-semibold text-gray-800 dark:text-white/90">⚠ Limite de agendamentos atingido</h2>
+        <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">O plano @overview.PlanName permite @overview.MaxSchedules agendamento(s). Edite o que já existe ou apague para criar outro.</p>
+        <a href="/agendador" class="text-sm font-medium text-brand-500 hover:text-brand-600">Ver meus agendamentos</a>
+    </div>
+}
+else if (overview.Projects.Count == 0)
+{
+    <div class="max-w-2xl rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">
+        <h2 class="mb-2 text-lg font-semibold text-gray-800 dark:text-white/90">Crie um projeto no Monitoramento primeiro</h2>
+        <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">Cada chamada do agendador vira uma execução de um projeto, com gráficos, duração e histórico de erros.</p>
+        <a href="/projetos/novo" class="inline-flex rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600">Criar projeto</a>
+    </div>
+}
+else
+{
+    <div class="grid gap-6 xl:grid-cols-5">
+        <div class="space-y-6 xl:col-span-3">
+            @* Requisição *@
+            <section class="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
+                <h2 class="mb-4 text-base font-semibold text-gray-800 dark:text-white/90">O que chamar</h2>
+
+                <p class="mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-400" id="method-label">Método</p>
+                <div class="mb-5 flex flex-wrap gap-2" role="radiogroup" aria-labelledby="method-label">
+                    @foreach (var m in Schedule.Methods)
+                    {
+                        <button type="button" role="radio" aria-checked="@(method == m)" @onclick="() => method = m"
+                                class="rounded-lg border px-3 py-2 font-mono text-xs font-semibold transition @(method == m ? "border-brand-500 bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400" : "border-gray-300 text-gray-600 hover:border-gray-400 dark:border-gray-700 dark:text-gray-400")">@m</button>
+                    }
+                </div>
+
+                <label for="schedule-url" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">URL <span class="text-gray-400">*</span></label>
+                <input id="schedule-url" @bind="url" @bind:event="oninput" maxlength="2000" placeholder="https://minha-api.com/tarefas/rodar" spellcheck="false"
+                       class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 font-mono text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" />
+                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    @if (UrlError is { } urlError)
+                    {
+                        <span>⚠ @urlError</span>
+                    }
+                    else
+                    {
+                        <span>Só https://, com domínio público. Endereços internos (localhost, 192.168…, 10.…) são bloqueados.</span>
+                    }
+                </p>
+
+                @* Cabeçalhos *@
+                <div class="mt-6">
+                    <div class="mb-1 flex items-baseline justify-between">
+                        <p class="text-sm font-medium text-gray-700 dark:text-gray-400">Cabeçalhos <span class="font-normal text-gray-400">(opcional)</span></p>
+                        <span class="text-xs text-gray-400">@headers.Count / @overview.MaxHeaders</span>
+                    </div>
+                    <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">
+                        🔒 Os valores são criptografados ao salvar e não aparecem de novo, nem para você. Para trocar um valor, digite o novo.
+                    </p>
+                    <div class="space-y-2">
+                        @foreach (var h in headers)
+                        {
+                            var header = h;
+                            <div class="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+                                <input @bind="header.Name" aria-label="Nome do cabeçalho" maxlength="64" placeholder="Authorization" spellcheck="false"
+                                       class="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-3 font-mono text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden sm:w-48 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" />
+                                <input type="password" @bind="header.NewValue" aria-label="Valor de @header.Name" autocomplete="new-password" spellcheck="false"
+                                       placeholder="@(header.Saved ? "•••••••• salvo (digite para trocar)" : header.Placeholder)"
+                                       class="h-10 min-w-0 flex-1 rounded-lg border border-gray-300 bg-transparent px-3 font-mono text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" />
+                                <button type="button" @onclick="() => headers.Remove(header)" aria-label="Remover cabeçalho @header.Name"
+                                        class="flex size-10 shrink-0 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-white/5">
+                                    <svg class="size-4" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+                                </button>
+                            </div>
+                        }
+                    </div>
+                    @if (headers.Count < overview.MaxHeaders)
+                    {
+                        <div class="mt-3 flex flex-wrap gap-2">
+                            @foreach (var (presetName, placeholder) in SchedulerUi.HeaderPresets.Where(p => headers.All(h => !h.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase))))
+                            {
+                                <button type="button" @onclick="() => AddHeader(presetName, placeholder)"
+                                        class="inline-flex items-center gap-1 rounded-lg border border-dashed border-gray-300 px-2.5 py-1.5 font-mono text-xs text-gray-600 transition hover:border-brand-300 hover:text-brand-500 dark:border-gray-700 dark:text-gray-400">+ @presetName</button>
+                            }
+                            <button type="button" @onclick='() => AddHeader("", "Valor")'
+                                    class="inline-flex items-center gap-1 rounded-lg border border-dashed border-gray-300 px-2.5 py-1.5 text-xs text-gray-600 transition hover:border-brand-300 hover:text-brand-500 dark:border-gray-700 dark:text-gray-400">+ Outro</button>
+                        </div>
+                    }
+                </div>
+
+                @* Corpo *@
+                @if (Schedule.MethodAllowsBody(method))
+                {
+                    <div class="mt-6">
+                        <div class="mb-1 flex items-center justify-between gap-2">
+                            <label for="schedule-body" class="text-sm font-medium text-gray-700 dark:text-gray-400">Corpo <span class="font-normal text-gray-400">(opcional)</span></label>
+                            <span class="text-xs @(BodyError is null ? "text-gray-400" : "text-gray-700 dark:text-gray-300")">@(BodyError is { } be ? "⚠ " + be : string.IsNullOrWhiteSpace(body) ? "vazio" : HasContentType ? "enviado como está" : "✓ JSON válido")</span>
+                        </div>
+                        <textarea id="schedule-body" @bind="body" @bind:event="oninput" rows="5" spellcheck="false" placeholder='{ "origem": "agendador" }'
+                                  class="custom-scrollbar w-full rounded-lg border bg-gray-950 p-3 font-mono text-xs leading-5 text-gray-200 placeholder:text-gray-500 focus:outline-hidden @(BodyError is null ? "border-gray-800 focus:border-brand-500" : "border-status-failed/60")"></textarea>
+                        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Enviado como JSON. Para outro formato, adicione o cabeçalho Content-Type. Até @(overview.MaxBodyBytes / 1024) KB.</p>
+                    </div>
+                }
+            </section>
+
+            @* Quando *@
+            <section class="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
+                <h2 class="mb-1 text-base font-semibold text-gray-800 dark:text-white/90">Quando</h2>
+                <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">Horário de Brasília.</p>
+
+                <div class="grid gap-4 sm:grid-cols-3">
+                    <div>
+                        <label for="schedule-interval" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">Frequência</label>
+                        <select id="schedule-interval" @bind="intervalHours"
+                                class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90">
+                            @for (var hours = overview.MinIntervalHours; hours <= overview.MaxIntervalHours; hours++)
+                            {
+                                <option value="@hours">@SchedulerUi.Interval(hours)</option>
+                            }
+                        </select>
+                    </div>
+                    <div>
+                        <label for="schedule-start" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">Começa às</label>
+                        <input id="schedule-start" type="time" @bind="startTime"
+                               class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" />
+                    </div>
+                    <div>
+                        <label class="mb-1.5 flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-400">
+                            <input type="checkbox" @bind="hasEnd" class="size-4 accent-brand-500" />
+                            Para às
+                        </label>
+                        <input id="schedule-end" type="time" @bind="endTime" disabled="@(!hasEnd)" aria-label="Horário de fim"
+                               class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden disabled:opacity-40 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" />
+                    </div>
+                </div>
+
+                @if (TimingError is { } timingError)
+                {
+                    <p class="mt-3 text-xs text-gray-700 dark:text-gray-300">⚠ @timingError</p>
+                }
+                else
+                {
+                    <div class="mt-4 rounded-xl bg-gray-50 p-4 dark:bg-white/3">
+                        <p class="text-sm font-medium text-gray-800 dark:text-white/90">@ScheduleTiming.Describe(intervalHours, StartMinute!.Value, EndMinute)</p>
+                        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                            @if (hasEnd)
+                            {
+                                <span>Todo dia recomeça às @ScheduleTiming.Clock(StartMinute!.Value)@(EndMinute < StartMinute ? " (a janela passa da meia-noite)" : ""). </span>
+                            }
+                            else if (24 % intervalHours != 0)
+                            {
+                                <span>Sem horário de fim, segue a cada @intervalHours h sem parar (o horário muda de um dia para o outro). </span>
+                            }
+                        </p>
+                        <p class="mt-3 mb-1.5 text-xs font-medium text-gray-500 dark:text-gray-400">Próximas execuções</p>
+                        <ul class="flex flex-wrap gap-2">
+                            @foreach (var next in Preview)
+                            {
+                                <li class="rounded-lg bg-white px-2.5 py-1 font-mono text-xs text-gray-700 ring-1 ring-gray-200 dark:bg-gray-900 dark:text-gray-300 dark:ring-gray-800">@SchedulerUi.When(next, ArgosOptions)</li>
+                            }
+                        </ul>
+                    </div>
+                }
+            </section>
+
+            @* Organização *@
+            <section class="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
+                <h2 class="mb-4 text-base font-semibold text-gray-800 dark:text-white/90">Detalhes</h2>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="schedule-name" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">Nome <span class="font-normal text-gray-400">(opcional)</span></label>
+                        <input id="schedule-name" @bind="name" maxlength="60" placeholder="Ex.: Limpar cache"
+                               class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" />
+                    </div>
+                    <div>
+                        <label for="schedule-project" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">Registrar no projeto <span class="text-gray-400">*</span></label>
+                        <select id="schedule-project" @bind="projectId"
+                                class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90">
+                            @if (overview.Projects.All(p => p.Id != projectId))
+                            {
+                                <option value="@Guid.Empty">Escolha um projeto…</option>
+                            }
+                            @foreach (var p in overview.Projects)
+                            {
+                                <option value="@p.Id">@p.Name</option>
+                            }
+                        </select>
+                        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Cada chamada vira uma execução desse projeto no Monitoramento.</p>
+                    </div>
+                </div>
+
+                <div class="mt-5 space-y-3">
+                    <label class="flex cursor-pointer items-start gap-3">
+                        <input type="checkbox" @bind="enabled" class="mt-0.5 size-4 accent-brand-500" />
+                        <span>
+                            <span class="block text-sm font-medium text-gray-800 dark:text-white/90">Ativo</span>
+                            <span class="block text-xs text-gray-500 dark:text-gray-400">Desmarcado, nada roda (dá para usar "Executar agora" para testar).</span>
+                        </span>
+                    </label>
+                    <label class="flex cursor-pointer items-start gap-3">
+                        <input type="checkbox" @bind="notifyOnFailure" class="mt-0.5 size-4 accent-brand-500" />
+                        <span>
+                            <span class="flex flex-wrap items-center gap-2 text-sm font-medium text-gray-800 dark:text-white/90">
+                                Avisar por e-mail quando falhar
+                                <span class="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-600 dark:bg-brand-500/15 dark:text-brand-400">Disponível em breve</span>
+                            </span>
+                            <span class="block text-xs text-gray-500 dark:text-gray-400">O envio de e-mails ainda não está ligado, mas já pode deixar marcado: quando chegar, você passa a receber sem precisar voltar aqui.</span>
+                        </span>
+                    </label>
+                </div>
+            </section>
+
+            @if (error is not null)
+            {
+                <p class="rounded-lg bg-gray-100 p-3 text-sm text-gray-700 dark:bg-white/5 dark:text-gray-300" role="alert">⚠ @error</p>
+            }
+            @if (savedMessage is not null)
+            {
+                <p class="rounded-lg bg-status-succeeded/10 p-3 text-sm text-gray-700 ring-1 ring-status-succeeded/30 dark:text-gray-300" role="status">✓ @savedMessage</p>
+            }
+
+            <div class="flex flex-wrap items-center gap-3">
+                <button type="button" @onclick="SaveAsync" disabled="@saving"
+                        class="rounded-lg bg-brand-500 px-5 py-3 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600 disabled:opacity-60">
+                    @(saving ? "Salvando…" : IsNew ? "Criar agendamento" : "Salvar alterações")
+                </button>
+                <a href="/agendador" class="px-3 py-3 text-sm font-medium text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200">@(IsNew ? "Cancelar" : "Voltar")</a>
+
+                @if (!IsNew)
+                {
+                    <span class="ms-auto flex items-center gap-2">
+                        @if (confirmDelete)
+                        {
+                            <span class="text-sm text-gray-600 dark:text-gray-400">Apagar este agendamento?</span>
+                            <button type="button" @onclick="DeleteAsync" class="rounded-lg bg-gray-900 px-3 py-2 text-sm font-medium text-white dark:bg-white dark:text-gray-900">Sim, apagar</button>
+                            <button type="button" @onclick="() => confirmDelete = false" class="px-2 text-sm text-gray-500">Não</button>
+                        }
+                        else
+                        {
+                            <button type="button" @onclick="() => confirmDelete = true" class="rounded-lg px-3 py-2 text-sm font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-white/5">Apagar agendamento</button>
+                        }
+                    </span>
+                }
+            </div>
+        </div>
+
+        <aside class="space-y-6 xl:col-span-2">
+            <div class="sticky top-24 space-y-6">
+                <div class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
+                    <p class="mb-3 text-xs font-semibold tracking-wider text-gray-400 uppercase">Como a chamada é feita</p>
+                    <ul class="space-y-2 text-sm text-gray-600 dark:text-gray-400">
+                        <li>✅ <b class="font-medium text-gray-800 dark:text-white/90">Sucesso</b> = resposta 2xx. Qualquer outra coisa conta como falha.</li>
+                        <li>⏱ Tempo limite de @overview.TimeoutSeconds s.</li>
+                        <li>↪ Não segue redirecionamentos (3xx): use a URL final.</li>
+                        <li>📈 No Monitoramento aparecem o status, a duração e o começo da resposta (até 2 KB). Os cabeçalhos nunca aparecem.</li>
+                        <li>🧮 Cada chamada conta nas execuções do mês do plano.</li>
+                        <li>🔁 Se o agendador ficar fora do ar, ao voltar roda uma vez e segue a agenda.</li>
+                    </ul>
+                </div>
+                @if (!IsNew && lastRun is { } last)
+                {
+                    <div class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
+                        <p class="mb-3 text-xs font-semibold tracking-wider text-gray-400 uppercase">Última execução</p>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <ScheduleRunBadge Status="last.Status" HttpStatus="last.HttpStatus" />
+                            <span class="text-xs text-gray-500 dark:text-gray-400">@SchedulerUi.When(last.At, ArgosOptions)@(last.DurationMs is { } ms ? $" · {Format.Duration(ms)}" : "")</span>
+                        </div>
+                        @if (last.Error is { } runError)
+                        {
+                            <p class="mt-2 text-xs text-gray-600 dark:text-gray-400">⚠ @runError</p>
+                        }
+                        <a href="/projetos/@projectId" class="mt-3 inline-block text-sm font-medium text-brand-500 hover:text-brand-600">Ver histórico no Monitoramento</a>
+                    </div>
+                }
+            </div>
+        </aside>
+    </div>
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthenticationState { get; set; } = default!;
+
+    [Parameter] public Guid? Id { get; set; }
+    [SupplyParameterFromQuery(Name = "criado")] public int? Criado { get; set; }
+
+    private bool IsNew => Id is null;
+
+    private Guid userId;
+    private SchedulerOverviewDto? overview;
+    private bool loaded, notFound, saving, confirmDelete;
+    private string? error, savedMessage, savedName;
+    private ScheduleLastRunDto? lastRun;
+    private ScheduleDto? saved;
+
+    private string method = "GET";
+    private string url = "";
+    private string? body, name;
+    private List<HeaderDraft> headers = [];
+    private int intervalHours = 1;
+    private TimeOnly? startTime = new(8, 0);
+    private bool hasEnd;
+    private TimeOnly? endTime = new(18, 0);
+    private Guid projectId;
+    private bool enabled = true;
+    private bool notifyOnFailure = true;
+
+    private Guid? loadedId = Guid.Empty;
+
+    private int? StartMinute => startTime is { } t ? t.Hour * 60 + t.Minute : null;
+    private int? EndMinute => hasEnd && endTime is { } t ? t.Hour * 60 + t.Minute : null;
+
+    private string? UrlError => string.IsNullOrWhiteSpace(url) ? null : ScheduleRequestRules.ValidateUrl(url, out _);
+
+    private bool HasContentType => headers.Any(h => h.Name.Trim().Equals("Content-Type", StringComparison.OrdinalIgnoreCase));
+
+    private string? BodyError
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(body) || HasContentType) return null;
+            try { using var _ = System.Text.Json.JsonDocument.Parse(body); return null; }
+            catch (System.Text.Json.JsonException) { return "JSON inválido"; }
+        }
+    }
+
+    private string? TimingError =>
+        StartMinute is null ? "Informe o horário de início." :
+        hasEnd && EndMinute is null ? "Informe o horário de fim (ou desmarque \"Para às\")." :
+        null;
+
+    /// <summary>Mesmo cálculo do Worker. Horário igual ao salvo mantém a âncora salva (a agenda não muda).</summary>
+    private IReadOnlyList<DateTime> Preview
+    {
+        get
+        {
+            var now = DateTime.UtcNow;
+            var sameTiming = saved is not null && saved.IntervalHours == intervalHours && saved.StartMinute == StartMinute && saved.EndMinute == EndMinute;
+            var anchor = sameTiming ? saved!.AnchorUtc : ScheduleTiming.AnchorFor(StartMinute!.Value, now, ArgosOptions.TimeZone);
+            return ScheduleTiming.Upcoming(new ScheduleWindow(intervalHours, StartMinute!.Value, EndMinute, anchor), now, ArgosOptions.TimeZone, 5);
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        userId = (await AuthenticationState).User.GetUserId();
+    }
+
+    // /agendador/novo → /agendador/{id} reaproveita este componente: recarrega quando o Id muda.
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedId == Id) return;
+        loadedId = Id;
+        loaded = notFound = confirmDelete = false;
+        error = savedMessage = null;
+        overview = await Scheduler.GetOverviewAsync(userId);
+
+        if (IsNew)
+        {
+            saved = null;
+            savedName = null;
+            projectId = overview.Projects.Count == 1 ? overview.Projects[0].Id : Guid.Empty;
+            var nowLocal = ArgosOptions.ToLocal(DateTime.UtcNow);
+            startTime = new TimeOnly((nowLocal.Hour + 1) % 24, 0); // próxima hora cheia
+            loaded = true;
+            return;
+        }
+
+        var schedule = await Scheduler.GetAsync(userId, Id!.Value);
+        loaded = true;
+        if (schedule is null) { notFound = true; return; }
+        Load(schedule);
+        if (Criado == 1) savedMessage = $"Agendamento criado! Próxima execução {SchedulerUi.When(schedule.NextRunAt, ArgosOptions)}.";
+    }
+
+    private void Load(ScheduleDto s)
+    {
+        saved = s;
+        savedName = s.Name;
+        lastRun = s.LastRun;
+        method = s.Method;
+        url = s.Url;
+        body = s.Body;
+        name = s.Name;
+        headers = s.Headers.Select(h => new HeaderDraft { Id = h.Id, Name = h.Name, Saved = true }).ToList();
+        intervalHours = s.IntervalHours;
+        startTime = new TimeOnly(s.StartMinute / 60, s.StartMinute % 60);
+        hasEnd = s.EndMinute is not null;
+        endTime = s.EndMinute is { } end ? new TimeOnly(end / 60, end % 60) : new TimeOnly(18, 0);
+        projectId = s.ProjectId;
+        enabled = s.Enabled;
+        notifyOnFailure = s.NotifyOnFailure;
+    }
+
+    private void AddHeader(string headerName, string placeholder) =>
+        headers.Add(new HeaderDraft { Id = ScheduleHeader.NewId(), Name = headerName, Placeholder = placeholder });
+
+    private async Task SaveAsync()
+    {
+        error = savedMessage = null;
+        if (TimingError is { } timingError) { error = timingError; return; }
+
+        var input = new ScheduleInput(
+            name, projectId, method, url,
+            headers.Select(h => new ScheduleHeaderInput(h.Id, h.Name, string.IsNullOrEmpty(h.NewValue) && h.Saved ? null : h.NewValue ?? "")).ToList(),
+            body, intervalHours, StartMinute!.Value, EndMinute, notifyOnFailure, enabled);
+
+        saving = true;
+        var result = IsNew ? await Scheduler.CreateAsync(userId, input) : await Scheduler.UpdateAsync(userId, Id!.Value, input);
+        saving = false;
+
+        if (!result.Ok)
+        {
+            error = result.Error;
+            return;
+        }
+        if (IsNew)
+        {
+            Navigation.NavigateTo($"/agendador/{result.Value!.Id}?criado=1");
+            return;
+        }
+        Load(result.Value!);
+        savedMessage = result.Value!.Enabled
+            ? $"Salvo. Próxima execução {SchedulerUi.When(result.Value.NextRunAt, ArgosOptions)}."
+            : "Salvo. Está desativado: nada roda até você ativar.";
+    }
+
+    private async Task DeleteAsync()
+    {
+        await Scheduler.DeleteAsync(userId, Id!.Value);
+        Navigation.NavigateTo("/agendador");
+    }
+
+    private sealed class HeaderDraft
+    {
+        public string Id { get; set; } = "";
+        public string Name { get; set; } = "";
+
+        /// <summary>Valor digitado agora (vazio em cabeçalho salvo = manter o valor guardado).</summary>
+        public string? NewValue { get; set; }
+
+        /// <summary>Já tem valor guardado (criptografado) no servidor.</summary>
+        public bool Saved { get; set; }
+
+        public string Placeholder { get; set; } = "Valor";
+    }
+}

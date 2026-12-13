@@ -1,0 +1,301 @@
+@page "/agendador"
+@implements IDisposable
+@inject IArgosSchedulerService Scheduler
+@inject ArgosOptions ArgosOptions
+@inject IHostEnvironment Env
+
+<PageTitle>Agendador | Argos</PageTitle>
+
+<PageHeader Eyebrow="Argos · Agendador" Title="Agendador"
+            Subtitle="Chame um endpoint seu de tempos em tempos (ex.: a cada hora). Cada chamada aparece no Monitoramento.">
+    <Actions>
+        @if (overview?.CanCreate == false)
+        {
+            <span class="text-sm text-gray-500 dark:text-gray-400">Limite do plano atingido</span>
+            <span class="cursor-not-allowed rounded-lg bg-gray-200 px-4 py-2.5 text-sm font-medium text-gray-500 dark:bg-gray-800" aria-disabled="true">Novo agendamento</span>
+        }
+        else
+        {
+            <a href="/agendador/novo" class="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600">
+                <svg class="size-4" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+                Novo agendamento
+            </a>
+        }
+    </Actions>
+</PageHeader>
+
+@if (overview is null || schedules is null)
+{
+    <p class="py-20 text-center text-sm text-gray-400">Carregando…</p>
+}
+else
+{
+    @if (schedules.Count > 0 && !overview.WorkerOnline(DateTime.UtcNow))
+    {
+        <div class="mb-6 rounded-2xl border border-gray-300 bg-gray-50 p-4 text-sm text-gray-700 dark:border-gray-700 dark:bg-white/5 dark:text-gray-300" role="alert">
+            <p class="font-medium">⚠ O agendador está parado@(overview.WorkerLastSeenAt is { } seen ? $" (último sinal {Format.Ago(seen)})" : "")</p>
+            <p class="mt-1 text-gray-500 dark:text-gray-400">Os agendamentos não rodam até ele voltar. Ao voltar, cada um roda uma vez e segue a agenda.</p>
+            @if (Env.IsDevelopment())
+            {
+                <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">Local: rode <code class="rounded bg-gray-200 px-1 dark:bg-gray-800">dotnet run --project src/OlimposHub.Worker</code></p>
+            }
+        </div>
+    }
+
+    <div class="mb-6 grid gap-4 lg:grid-cols-3">
+        <div class="rounded-2xl border border-gray-200 bg-white p-5 lg:col-span-2 dark:border-gray-800 dark:bg-white/3">
+            <p class="mb-3 text-sm font-medium text-gray-800 dark:text-white/90">Como funciona</p>
+            <ul class="grid gap-2 text-sm text-gray-500 sm:grid-cols-2 dark:text-gray-400">
+                <li>🕐 Roda a cada 1 a @overview.MaxIntervalHours horas, com horário de início e fim opcionais.</li>
+                <li>📈 Cada chamada vira uma execução do projeto escolhido no Monitoramento.</li>
+                <li>✅ Sucesso = resposta 2xx em até @overview.TimeoutSeconds s. Redirecionamentos não são seguidos.</li>
+                <li>🔒 Cabeçalhos criptografados; endereços internos e privados são bloqueados.</li>
+            </ul>
+        </div>
+        <div class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
+            <div class="mb-2 flex items-baseline justify-between">
+                <p class="text-sm text-gray-500 dark:text-gray-400">Agendamentos · plano @overview.PlanName</p>
+                <p class="text-xs text-gray-400">@(overview.CanCreate ? $"{overview.MaxSchedules - overview.Schedules} disponível(is)" : "⚠ limite atingido")</p>
+            </div>
+            <p class="mb-3 text-2xl font-semibold text-gray-800 dark:text-white/90">@overview.Schedules <span class="text-base font-normal text-gray-400">/ @overview.MaxSchedules</span></p>
+            <div class="mb-3 h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800" role="progressbar" aria-valuenow="@overview.Schedules" aria-valuemax="@overview.MaxSchedules" aria-label="Agendamentos">
+                <div class="h-full rounded-full bg-brand-500" style="width:@ChartMath.Pct(overview.Schedules, overview.MaxSchedules)%"></div>
+            </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400">Cada chamada conta nas execuções do mês do plano.</p>
+        </div>
+    </div>
+
+    @if (message is not null)
+    {
+        <p class="mb-4 rounded-lg bg-gray-100 p-3 text-sm text-gray-700 dark:bg-white/5 dark:text-gray-300" role="status">@message</p>
+    }
+
+    @if (schedules.Count == 0)
+    {
+        <div class="rounded-2xl border border-dashed border-gray-300 bg-white p-8 lg:p-10 dark:border-gray-700 dark:bg-white/3">
+            <div class="mx-auto max-w-2xl text-center">
+                <ArgosMark Size="lg" Class="mx-auto mb-5" />
+                <h2 class="mb-2 text-xl font-semibold text-gray-800 dark:text-white/90">Seu primeiro agendamento em 3 passos</h2>
+                <p class="mb-8 text-sm text-gray-500 dark:text-gray-400">Para rodar uma rotina, limpar dados, sincronizar algo ou manter um serviço acordado, sem montar servidor de cron.</p>
+                <ol class="mb-8 grid gap-4 text-left sm:grid-cols-3">
+                    @Step(1, "Informe a URL", "Método, cabeçalhos e corpo")
+                    @Step(2, "Escolha a frequência", "A cada N horas, das X às Y")
+                    @Step(3, "Acompanhe", "Resultado no Monitoramento")
+                </ol>
+                <a href="/agendador/novo" class="inline-flex rounded-lg bg-brand-500 px-5 py-3 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600">Criar meu primeiro agendamento</a>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="space-y-4">
+            @foreach (var s in schedules)
+            {
+                var schedule = s;
+                <article class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3 @(schedule.Enabled ? "" : "opacity-80")">
+                    <div class="flex flex-wrap items-start gap-4">
+                        <div class="min-w-0 flex-1">
+                            <div class="mb-1 flex flex-wrap items-center gap-2">
+                                <a href="/agendador/@schedule.Id" class="truncate text-base font-semibold text-gray-800 hover:text-brand-500 dark:text-white/90">@schedule.Name</a>
+                                @if (!schedule.Enabled)
+                                {
+                                    <span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 dark:bg-white/5 dark:text-gray-400">⏸ Desativado</span>
+                                }
+                            </div>
+                            <p class="flex min-w-0 items-center gap-2">
+                                <MethodBadge Method="@schedule.Method" />
+                                <span class="truncate font-mono text-xs text-gray-500 dark:text-gray-400" title="@schedule.Url">@schedule.Url</span>
+                            </p>
+                        </div>
+
+                        <label class="flex cursor-pointer items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+                            <input type="checkbox" role="switch" checked="@schedule.Enabled" @onchange="e => ToggleAsync(schedule, (bool)e.Value!)" class="peer sr-only" />
+                            <span class="relative h-6 w-11 rounded-full bg-gray-300 transition peer-checked:bg-brand-500 peer-focus-visible:ring-3 peer-focus-visible:ring-brand-500/30 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5 dark:bg-gray-700" aria-hidden="true"></span>
+                            @(schedule.Enabled ? "Ativo" : "Inativo")
+                        </label>
+                    </div>
+
+                    <dl class="mt-4 grid gap-4 text-sm sm:grid-cols-3">
+                        <div>
+                            <dt class="mb-1 text-xs text-gray-400">Frequência</dt>
+                            <dd class="text-gray-800 dark:text-white/90">@schedule.Description</dd>
+                            <dd class="text-xs text-gray-500 dark:text-gray-400">
+                                Projeto:
+                                @if (schedule.ProjectName is { } projectName)
+                                {
+                                    <a href="/projetos/@schedule.ProjectId" class="font-medium text-brand-500 hover:text-brand-600">@projectName</a>
+                                }
+                                else
+                                {
+                                    <span>apagado, escolha outro</span>
+                                }
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="mb-1 text-xs text-gray-400">Próxima execução</dt>
+                            @if (schedule.Enabled)
+                            {
+                                <dd class="text-gray-800 dark:text-white/90">@SchedulerUi.When(schedule.NextRunAt, ArgosOptions)</dd>
+                                <dd class="text-xs text-gray-500 dark:text-gray-400">@SchedulerUi.In(schedule.NextRunAt)</dd>
+                            }
+                            else
+                            {
+                                <dd class="text-gray-500 dark:text-gray-400">— (desativado)</dd>
+                            }
+                        </div>
+                        <div>
+                            <dt class="mb-1 text-xs text-gray-400">Última execução</dt>
+                            @if (schedule.RunRequested || watching.ContainsKey(schedule.Id))
+                            {
+                                <dd class="flex items-center gap-2 text-gray-700 dark:text-gray-300">
+                                    <svg class="size-3.5 animate-spin text-status-running [animation-duration:2s]" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-opacity=".25" stroke-width="2" /><path d="M14 8a6 6 0 0 0-6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+                                    Executando…
+                                </dd>
+                            }
+                            else if (schedule.LastRun is { } last)
+                            {
+                                <dd class="flex flex-wrap items-center gap-2">
+                                    <ScheduleRunBadge Status="last.Status" HttpStatus="last.HttpStatus" />
+                                    <span class="text-xs text-gray-500 dark:text-gray-400">@Format.Ago(last.At)@(last.DurationMs is { } ms ? $" · {Format.Duration(ms)}" : "")@(last.Manual ? " · manual" : "")</span>
+                                </dd>
+                                @if (last.Error is { } runError)
+                                {
+                                    <dd class="mt-1 text-xs text-gray-600 dark:text-gray-400">⚠ @runError</dd>
+                                }
+                            }
+                            else
+                            {
+                                <dd class="text-gray-500 dark:text-gray-400">Ainda não rodou</dd>
+                            }
+                        </div>
+                    </dl>
+
+                    <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
+                        <button type="button" @onclick="() => RunNowAsync(schedule)" disabled="@(schedule.RunRequested || watching.ContainsKey(schedule.Id))"
+                                class="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5">
+                            <svg class="size-4" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M6 4.5v11l9-5.5-9-5.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /></svg>
+                            Executar agora
+                        </button>
+                        <a href="/agendador/@schedule.Id" class="rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5">Editar</a>
+                        @if (schedule.ProjectName is not null)
+                        {
+                            <a href="/projetos/@schedule.ProjectId" class="rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5">Ver histórico</a>
+                        }
+                        @if (schedule.ConsecutiveFailures >= 3)
+                        {
+                            <span class="ms-auto text-xs text-gray-500 dark:text-gray-400">⚠ @schedule.ConsecutiveFailures falhas seguidas</span>
+                        }
+                    </div>
+                </article>
+            }
+        </div>
+    }
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthenticationState { get; set; } = default!;
+
+    private Guid userId;
+    private SchedulerOverviewDto? overview;
+    private List<ScheduleDto>? schedules;
+    private string? message;
+
+    /// <summary>"Executar agora" pedidos: id → quando pediu. A tela se atualiza sozinha até o resultado chegar.</summary>
+    private readonly Dictionary<Guid, DateTime> watching = [];
+    private readonly CancellationTokenSource disposed = new();
+    private bool polling;
+
+    protected override async Task OnInitializedAsync()
+    {
+        userId = (await AuthenticationState).User.GetUserId();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        overview = await Scheduler.GetOverviewAsync(userId);
+        schedules = (await Scheduler.ListAsync(userId)).ToList();
+    }
+
+    private async Task ToggleAsync(ScheduleDto schedule, bool enabled)
+    {
+        var result = await Scheduler.SetEnabledAsync(userId, schedule.Id, enabled);
+        message = result.Ok
+            ? (enabled ? $"✓ Ativado. Próxima execução {SchedulerUi.When(result.Value!.NextRunAt, ArgosOptions)}." : "⏸ Desativado. Nada roda até você ativar de novo.")
+            : "⚠ " + result.Error;
+        await LoadAsync();
+    }
+
+    private async Task RunNowAsync(ScheduleDto schedule)
+    {
+        var result = await Scheduler.RunNowAsync(userId, schedule.Id);
+        if (!result.Ok)
+        {
+            message = "⚠ " + result.Error;
+            return;
+        }
+        message = overview!.WorkerOnline(DateTime.UtcNow)
+            ? "Na fila: o agendador chama a URL em até 20 segundos. Esta tela se atualiza sozinha."
+            : "Na fila, mas o agendador está parado: a chamada acontece quando ele voltar.";
+        watching[schedule.Id] = DateTime.UtcNow;
+        await LoadAsync();
+        _ = PollAsync();
+    }
+
+    /// <summary>Recarrega a cada 3 s até cada execução pedida terminar (no máximo ~2 min).</summary>
+    private async Task PollAsync()
+    {
+        if (polling) return;
+        polling = true;
+        try
+        {
+            for (var i = 0; i < 40 && watching.Count > 0; i++)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(3), disposed.Token);
+                await InvokeAsync(async () =>
+                {
+                    await LoadAsync();
+                    foreach (var (id, requestedAt) in watching.ToList())
+                    {
+                        var current = schedules!.FirstOrDefault(s => s.Id == id);
+                        if (current is null || (!current.RunRequested && current.LastRun?.At >= requestedAt))
+                        {
+                            watching.Remove(id);
+                            if (current?.LastRun is { } last)
+                                message = last.Status == ScheduleRunStatus.Succeeded
+                                    ? $"✓ Executado: respondeu {last.HttpStatus} em {Format.Duration(last.DurationMs)}."
+                                    : $"⚠ A execução não deu certo: {last.Error}";
+                        }
+                    }
+                    StateHasChanged();
+                });
+            }
+            watching.Clear();
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (OperationCanceledException)
+        {
+            // Saiu da página.
+        }
+        finally
+        {
+            polling = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    private static RenderFragment Step(int number, string title, string text) => __builder =>
+    {
+        <li class="rounded-xl border border-gray-200 p-4 dark:border-gray-800">
+            <span class="mb-3 flex size-7 items-center justify-center rounded-full bg-brand-500 text-xs font-semibold text-white">@number</span>
+            <p class="text-sm font-medium text-gray-800 dark:text-white/90">@title</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400">@text</p>
+        </li>
+    };
+}

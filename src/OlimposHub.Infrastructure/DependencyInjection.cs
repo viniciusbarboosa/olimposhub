@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -6,12 +7,16 @@ using MongoDB.Driver;
 using OlimposHub.Application.Argos;
 using OlimposHub.Application.Argos.Database;
 using OlimposHub.Application.Argos.Mocks;
+using OlimposHub.Application.Argos.Scheduler;
+using OlimposHub.Application.Security;
 using OlimposHub.Application.Interfaces;
 using OlimposHub.Application.Notifications;
 using OlimposHub.Application.Plans;
 using OlimposHub.Infrastructure.Argos;
 using OlimposHub.Infrastructure.Argos.Database;
 using OlimposHub.Infrastructure.Argos.Mocks;
+using OlimposHub.Infrastructure.Argos.Scheduler;
+using OlimposHub.Infrastructure.Security;
 using OlimposHub.Infrastructure.Mongo;
 using OlimposHub.Infrastructure.Notifications;
 using OlimposHub.Infrastructure.Persistence;
@@ -66,6 +71,21 @@ public static class DependencyInjection
         services.AddScoped<ArgosMocksService>();
         services.AddScoped<IArgosMocksService>(sp => sp.GetRequiredService<ArgosMocksService>());
         services.AddScoped<IMockRuntimeService>(sp => sp.GetRequiredService<ArgosMocksService>());
+
+        // ===== Segredos (DataProtection) =====
+        // Criptografa o cookie de login (Web) e os cabeçalhos do Agendador (Web grava, Worker lê).
+        // Os dois processos PRECISAM do mesmo nome de aplicação e da mesma pasta de chaves
+        // (Docker: volume dataprotection_keys em /app/keys nos dois; local: perfil do Windows, igual para ambos).
+        var dataProtection = services.AddDataProtection().SetApplicationName("OlimposHub");
+        var keysPath = configuration["DataProtection:KeysPath"];
+        if (!string.IsNullOrWhiteSpace(keysPath))
+            dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+        services.AddSingleton<ISecretProtector, DataProtectionSecretProtector>();
+
+        // Argos Agendador: tela (IArgosSchedulerService) e motor usado pelo Worker (ScheduleRunner).
+        services.AddScoped<IArgosSchedulerService, ArgosSchedulerService>();
+        services.AddScoped<ScheduleRunner>();
+        services.AddSingleton<SafeSchedulerHttp>();
 
         // ===== ALERTAS POR E-MAIL (pronto, desativado) =====
         // Descomente quando configurar Email:Smtp:* e ative o bloco em FailureNotificationService.

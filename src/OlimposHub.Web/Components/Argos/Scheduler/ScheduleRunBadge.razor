@@ -1,0 +1,29 @@
+@* Resultado da última execução com ícone + texto (cor nunca sozinha). *@
+@using OlimposHub.Domain.Argos.Scheduler
+
+<span class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-0.5 text-theme-xs font-medium text-gray-700 dark:bg-white/5 dark:text-gray-300">
+    @switch (Status)
+    {
+        case ScheduleRunStatus.Succeeded:
+            <svg class="size-3.5 text-status-succeeded" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor" /><path d="m5 8.2 2 2 4-4.2" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            <span>Sucesso</span>
+            break;
+        case ScheduleRunStatus.Failed:
+            <svg class="size-3.5 text-status-failed" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor" /><path d="m5.5 5.5 5 5m0-5-5 5" stroke="#fff" stroke-width="1.6" stroke-linecap="round" /></svg>
+            <span>Falhou</span>
+            break;
+        default:
+            <svg class="size-3.5 text-gray-400" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.25" stroke="currentColor" stroke-width="1.5" /><path d="M5 8h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+            <span>Não executou</span>
+            break;
+    }
+    @if (HttpStatus is { } httpCode)
+    {
+        <span class="font-mono text-gray-500 dark:text-gray-400">@httpCode</span>
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired] public ScheduleRunStatus Status { get; set; }
+    [Parameter] public int? HttpStatus { get; set; }
+}

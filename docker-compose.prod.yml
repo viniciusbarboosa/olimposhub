@@ -94,6 +94,28 @@ services:
     mem_limit: 384m
     logging: *logging
 
+  # Tarefas em segundo plano (Argos Agendador). Sem porta e sem Traefik: não recebe tráfego.
+  worker:
+    build:
+      context: .
+      dockerfile: src/OlimposHub.Worker/Dockerfile
+    image: olimposhub-worker
+    container_name: olimpos-worker
+    restart: unless-stopped
+    depends_on:
+      mongo: { condition: service_healthy }
+      web: { condition: service_started } # a Web cria as chaves de DataProtection e aplica as migrations
+    environment:
+      DOTNET_ENVIRONMENT: Production
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=olimposhub;Username=olimpos;Password=${POSTGRES_PASSWORD};GSS Encryption Mode=Disable
+      ConnectionStrings__Mongo: mongodb://olimpos:${MONGO_PASSWORD}@mongo:27017/?authSource=admin
+      Argos__TimeZone: America/Sao_Paulo
+    volumes:
+      - dataprotection_keys:/app/keys   # MESMAS chaves da Web: abre os cabeçalhos criptografados do Agendador
+    stop_grace_period: 45s # termina as chamadas em andamento (tempo limite de 30 s) antes de desligar
+    mem_limit: 256m
+    logging: *logging
+
   postgres:
     image: postgres:17-alpine
     container_name: olimpos-postgres

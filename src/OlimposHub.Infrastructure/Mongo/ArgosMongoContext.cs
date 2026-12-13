@@ -6,6 +6,7 @@ using MongoDB.Driver;
 using OlimposHub.Domain.Argos;
 using OlimposHub.Domain.Argos.Database;
 using OlimposHub.Domain.Argos.Mocks;
+using OlimposHub.Domain.Argos.Scheduler;
 
 namespace OlimposHub.Infrastructure.Mongo;
 
@@ -24,6 +25,8 @@ public sealed class ArgosMongoContext
     public const string DbConnectionsCollection = "db_connections";
     public const string MockServersCollection = "mock_servers";
     public const string MockEndpointsCollection = "mock_endpoints";
+    public const string SchedulesCollection = "schedules";
+    public const string WorkerHeartbeatsCollection = "worker_heartbeats";
 
     static ArgosMongoContext()
     {
@@ -39,6 +42,16 @@ public sealed class ArgosMongoContext
             "OlimposHub",
             conventions,
             type => type.Namespace?.StartsWith("OlimposHub.", StringComparison.Ordinal) == true);
+
+        // "Executar agora" pendente: o campo só existe enquanto há pedido (índice esparso pequeno; o Worker busca por $exists).
+        if (!BsonClassMap.IsClassMapRegistered(typeof(Schedule)))
+        {
+            BsonClassMap.RegisterClassMap<Schedule>(map =>
+            {
+                map.AutoMap();
+                map.GetMemberMap(s => s.RunRequestedAt).SetIgnoreIfNull(true);
+            });
+        }
     }
 
     public ArgosMongoContext(IMongoClient client, string databaseName)
@@ -53,6 +66,8 @@ public sealed class ArgosMongoContext
         DbConnections = Database.GetCollection<DatabaseConnection>(DbConnectionsCollection);
         MockServers = Database.GetCollection<MockServer>(MockServersCollection);
         MockEndpoints = Database.GetCollection<MockEndpoint>(MockEndpointsCollection);
+        Schedules = Database.GetCollection<Schedule>(SchedulesCollection);
+        WorkerHeartbeats = Database.GetCollection<WorkerHeartbeat>(WorkerHeartbeatsCollection);
     }
 
     public IMongoDatabase Database { get; }
@@ -69,6 +84,10 @@ public sealed class ArgosMongoContext
     // Argos Mocks
     public IMongoCollection<MockServer> MockServers { get; }
     public IMongoCollection<MockEndpoint> MockEndpoints { get; }
+
+    // Argos Agendador
+    public IMongoCollection<Schedule> Schedules { get; }
+    public IMongoCollection<WorkerHeartbeat> WorkerHeartbeats { get; }
 
     /// <summary>Cria os índices (idempotente: pode rodar a cada inicialização).</summary>
     public async Task EnsureIndexesAsync(CancellationToken ct = default)
@@ -118,5 +137,15 @@ public sealed class ArgosMongoContext
 
         await MockEndpoints.Indexes.CreateOneAsync(new CreateIndexModel<MockEndpoint>(
             Builders<MockEndpoint>.IndexKeys.Ascending(e => e.UserId).Ascending(e => e.Method)), cancellationToken: ct);
+
+        // Argos Agendador: tela lista por dono; o Worker busca "ativos e vencidos" e "executar agora" pendentes.
+        await Schedules.Indexes.CreateManyAsync(
+        [
+            new CreateIndexModel<Schedule>(Builders<Schedule>.IndexKeys.Ascending(s => s.UserId).Ascending(s => s.CreatedAt)),
+            new CreateIndexModel<Schedule>(Builders<Schedule>.IndexKeys.Ascending(s => s.Enabled).Ascending(s => s.NextRunAt)),
+            new CreateIndexModel<Schedule>(Builders<Schedule>.IndexKeys.Ascending(s => s.RunRequestedAt),
+                new CreateIndexOptions { Sparse = true }),
+            new CreateIndexModel<Schedule>(Builders<Schedule>.IndexKeys.Ascending(s => s.ProjectId)),
+        ], ct);
     }
 }

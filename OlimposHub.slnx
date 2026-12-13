@@ -10,5 +10,6 @@
     <Project Path="src/OlimposHub.Domain/OlimposHub.Domain.csproj" />
     <Project Path="src/OlimposHub.Infrastructure/OlimposHub.Infrastructure.csproj" />
     <Project Path="src/OlimposHub.Web/OlimposHub.Web.csproj" Id="16793087-8878-4727-9083-66654a724578" />
+    <Project Path="src/OlimposHub.Worker/OlimposHub.Worker.csproj" Id="32e6f789-a60b-4b9e-bd59-d6cf4cf48e48" />
   </Folder>
 </Solution>

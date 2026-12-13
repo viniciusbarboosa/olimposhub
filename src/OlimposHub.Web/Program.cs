@@ -1,5 +1,4 @@
 using System.Globalization;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using OlimposHub.Infrastructure;
 using OlimposHub.Web.Auth;
@@ -26,14 +25,8 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.KnownProxies.Clear();
 });
 
-// DataProtection criptografa o cookie de login. Com as chaves salvas em disco (volume do Docker),
-// reiniciar/atualizar o container não desloga todo mundo. Localmente o .NET já guarda as chaves no perfil do Windows.
-var dataProtection = builder.Services.AddDataProtection().SetApplicationName("OlimposHub");
-var keysPath = builder.Configuration["DataProtection:KeysPath"];
-if (!string.IsNullOrWhiteSpace(keysPath))
-{
-    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
-}
+// DataProtection (cookie de login + segredos do Agendador) é configurado no AddInfrastructure, para Web e Worker
+// usarem exatamente as mesmas chaves. Em produção: DataProtection__KeysPath no volume (senão todo deploy desloga).
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();

@@ -17,7 +17,12 @@ public sealed record PlanLimits(
     int MaxMockEndpoints,
     int MaxMockScenariosPerEndpoint,
     int MaxMockDelayMs,
-    int MaxMockBodyBytes)
+    int MaxMockBodyBytes,
+    int MaxSchedules,
+    int MinScheduleIntervalHours,
+    int MaxScheduleIntervalHours,
+    int MaxScheduleHeaders,
+    int ScheduleTimeoutSeconds)
 {
     public static readonly PlanLimits Free = new(
         Name: "Free",
@@ -34,5 +39,11 @@ public sealed record PlanLimits(
         MaxMockEndpoints: 10,
         MaxMockScenariosPerEndpoint: 5,
         MaxMockDelayMs: 3_000,
-        MaxMockBodyBytes: 16 * 1024);
+        MaxMockBodyBytes: 16 * 1024,
+        // Argos Agendador (cada chamada também conta como execução do mês)
+        MaxSchedules: 1,
+        MinScheduleIntervalHours: 1,
+        MaxScheduleIntervalHours: 24,
+        MaxScheduleHeaders: 10,
+        ScheduleTimeoutSeconds: 30);
 }
