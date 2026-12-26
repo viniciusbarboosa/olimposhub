@@ -8,12 +8,15 @@
         <AppHeader />
 
         <main id="main-content">
-            <div class="mx-auto max-w-(--breakpoint-2xl) p-4 pb-20 md:p-6 md:pb-6">
+            <div class="mx-auto max-w-(--breakpoint-2xl) p-4 pb-24 md:p-6 md:pb-24">
                 @Body
             </div>
         </main>
     </div>
 </div>
+
+@* Botão "Sugestões e bugs" no canto inferior direito (aparece em todas as telas da área logada). *@
+<FeedbackWidget />
 
 @* O Blazor mostra esta faixa (style="display:block") quando acontece um erro não tratado. *@
 <div id="blazor-error-ui" data-nosnippet

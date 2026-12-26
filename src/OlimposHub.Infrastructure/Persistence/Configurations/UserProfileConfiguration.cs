@@ -25,6 +25,8 @@ public class UserProfileConfiguration : IEntityTypeConfiguration<UserProfile>
         builder.Property(u => u.Role).HasConversion<string>().HasMaxLength(20).IsRequired();
 
         builder.Property(u => u.CreatedAt).IsRequired();
+        // Lista do /admin (mais novos primeiro, keyset) e "novos nos últimos 7 dias".
+        builder.HasIndex(u => new { u.CreatedAt, u.Id });
         builder.Property(u => u.UpdatedAt).IsRequired();
     }
 }

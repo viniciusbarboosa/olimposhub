@@ -7,6 +7,7 @@ using OlimposHub.Domain.Argos;
 using OlimposHub.Domain.Argos.Database;
 using OlimposHub.Domain.Argos.Mocks;
 using OlimposHub.Domain.Argos.Scheduler;
+using OlimposHub.Domain.Feedback;
 
 namespace OlimposHub.Infrastructure.Mongo;
 
@@ -27,6 +28,7 @@ public sealed class ArgosMongoContext
     public const string MockEndpointsCollection = "mock_endpoints";
     public const string SchedulesCollection = "schedules";
     public const string WorkerHeartbeatsCollection = "worker_heartbeats";
+    public const string FeedbackPostsCollection = "feedback_posts";
 
     static ArgosMongoContext()
     {
@@ -68,6 +70,7 @@ public sealed class ArgosMongoContext
         MockEndpoints = Database.GetCollection<MockEndpoint>(MockEndpointsCollection);
         Schedules = Database.GetCollection<Schedule>(SchedulesCollection);
         WorkerHeartbeats = Database.GetCollection<WorkerHeartbeat>(WorkerHeartbeatsCollection);
+        FeedbackPosts = Database.GetCollection<FeedbackPost>(FeedbackPostsCollection);
     }
 
     public IMongoDatabase Database { get; }
@@ -88,6 +91,9 @@ public sealed class ArgosMongoContext
     // Argos Agendador
     public IMongoCollection<Schedule> Schedules { get; }
     public IMongoCollection<WorkerHeartbeat> WorkerHeartbeats { get; }
+
+    // Sugestões e bugs (área do usuário + /admin)
+    public IMongoCollection<FeedbackPost> FeedbackPosts { get; }
 
     /// <summary>Cria os índices (idempotente: pode rodar a cada inicialização).</summary>
     public async Task EnsureIndexesAsync(CancellationToken ct = default)
@@ -146,6 +152,17 @@ public sealed class ArgosMongoContext
             new CreateIndexModel<Schedule>(Builders<Schedule>.IndexKeys.Ascending(s => s.RunRequestedAt),
                 new CreateIndexOptions { Sparse = true }),
             new CreateIndexModel<Schedule>(Builders<Schedule>.IndexKeys.Ascending(s => s.ProjectId)),
+        ], ct);
+
+        // Sugestões e bugs: único (userId, day) = 1 envio por dia; listas do usuário e do admin por keyset (createdAt, _id).
+        var fb = Builders<FeedbackPost>.IndexKeys;
+        await FeedbackPosts.Indexes.CreateManyAsync(
+        [
+            new CreateIndexModel<FeedbackPost>(fb.Ascending(p => p.UserId).Ascending(p => p.Day),
+                new CreateIndexOptions { Unique = true }),
+            new CreateIndexModel<FeedbackPost>(fb.Ascending(p => p.UserId).Descending(p => p.CreatedAt).Descending(p => p.Id)),
+            new CreateIndexModel<FeedbackPost>(fb.Ascending(p => p.Status).Descending(p => p.CreatedAt).Descending(p => p.Id)),
+            new CreateIndexModel<FeedbackPost>(fb.Descending(p => p.CreatedAt).Descending(p => p.Id)),
         ], ct);
     }
 }

@@ -82,6 +82,9 @@ namespace OlimposHub.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_user_profiles_external_subject_id");
 
+                    b.HasIndex("CreatedAt", "Id")
+                        .HasDatabaseName("ix_user_profiles_created_at_id");
+
                     b.ToTable("user_profiles", (string)null);
                 });
 #pragma warning restore 612, 618

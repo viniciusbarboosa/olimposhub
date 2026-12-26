@@ -1,0 +1,42 @@
+@* Moldura das páginas /admin: confere o acesso, mostra o título e as abas. *@
+@if (IsAdmin is null)
+{
+    <p class="py-20 text-center text-sm text-gray-400">Carregando…</p>
+}
+else if (IsAdmin == false)
+{
+    <div class="py-20 text-center">
+        <h1 class="mb-2 text-xl font-semibold text-gray-800 dark:text-white/90">Página não encontrada</h1>
+        <a href="/painel" class="text-sm font-medium text-brand-500 hover:text-brand-600">Voltar ao painel</a>
+    </div>
+}
+else
+{
+    <div class="mb-6">
+        <p class="mb-1 text-xs font-semibold tracking-wider text-brand-600 uppercase dark:text-brand-400">🛡️ OlimposHub · Administração</p>
+        <h1 class="text-xl font-semibold text-gray-800 dark:text-white/90">@Title</h1>
+        @if (Subtitle is not null)
+        {
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">@Subtitle</p>
+        }
+    </div>
+
+    <nav class="mb-6 flex gap-1 border-b border-gray-200 dark:border-gray-800" aria-label="Seções da administração">
+        @Tab("/admin", "👥 Usuários", NavLinkMatch.All)
+        @Tab("/admin/sugestoes", "💬 Sugestões e bugs", NavLinkMatch.Prefix)
+    </nav>
+
+    @ChildContent
+}
+
+@code {
+    [Parameter, EditorRequired] public bool? IsAdmin { get; set; }
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private static RenderFragment Tab(string href, string text, NavLinkMatch match) =>
+        @<NavLink href="@href" Match="match"
+                  class="-mb-px border-b-2 border-transparent px-4 py-2.5 text-sm font-medium text-gray-500 transition hover:text-gray-800 dark:text-gray-400 dark:hover:text-white/90"
+                  ActiveClass="border-brand-500! text-brand-600! dark:text-brand-400!">@text</NavLink>;
+}

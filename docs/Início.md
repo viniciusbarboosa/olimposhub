@@ -17,6 +17,7 @@ Regras técnicas para o Claude ficam no `CLAUDE.MD`, na raiz do repositório (fo
 | 5 | [[Entrega 5 - Argos Mocks]] | Endpoints falsos: método, status, JSON, atraso e cenários de erro |
 | 6 | [[Entrega 6 - Argos Agendador]] | Worker que chama URLs a cada N horas, cabeçalhos criptografados, integrado ao Monitoramento |
 | 7 | [[Entrega 7 - Landings, Tema e Endereços]] | Landings do hub e do Argos, tela de login, tema salvo em cookie, `olimposhub.tech` + `argos.olimposhub.tech` com um login só |
+| 8 | [[Entrega 8 - Admin e Sugestões]] | Área `/admin` (usuários, promover/rebaixar) e caixa "Sugestões e bugs" com 1 envio por dia e resposta do admin |
 
 ## 🛠️ Para devs
 - [[Como debugar]]: subir tudo no PC, logs, Mongo/Postgres, e o guia completo do **Worker** (Agendador)

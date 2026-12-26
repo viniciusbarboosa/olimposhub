@@ -1,0 +1,23 @@
+@* Navegação "Anterior · Página N · Próxima" de uma lista paginada por cursor (CursorPager). Some se só há uma página. *@
+@if (Pager.HasPrevious || Pager.HasNext)
+{
+    <nav class="mt-4 flex items-center justify-between gap-3 text-sm" aria-label="@Label">
+        <button type="button" disabled="@(!Pager.HasPrevious || Busy)" @onclick="OnPrevious"
+                class="rounded-lg border border-gray-300 px-3 py-1.5 font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5">
+            ← Anterior
+        </button>
+        <span class="text-gray-500 dark:text-gray-400">Página @Pager.PageNumber</span>
+        <button type="button" disabled="@(!Pager.HasNext || Busy)" @onclick="OnNext"
+                class="rounded-lg border border-gray-300 px-3 py-1.5 font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5">
+            Próxima →
+        </button>
+    </nav>
+}
+
+@code {
+    [Parameter, EditorRequired] public CursorPager Pager { get; set; } = default!;
+    [Parameter] public EventCallback OnPrevious { get; set; }
+    [Parameter] public EventCallback OnNext { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public string Label { get; set; } = "Paginação";
+}

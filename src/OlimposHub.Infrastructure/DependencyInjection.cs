@@ -4,18 +4,22 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MongoDB.Driver;
+using OlimposHub.Application.Admin;
 using OlimposHub.Application.Argos;
 using OlimposHub.Application.Argos.Database;
 using OlimposHub.Application.Argos.Mocks;
 using OlimposHub.Application.Argos.Scheduler;
 using OlimposHub.Application.Security;
 using OlimposHub.Application.Interfaces;
+using OlimposHub.Application.Feedback;
 using OlimposHub.Application.Notifications;
 using OlimposHub.Application.Plans;
+using OlimposHub.Infrastructure.Admin;
 using OlimposHub.Infrastructure.Argos;
 using OlimposHub.Infrastructure.Argos.Database;
 using OlimposHub.Infrastructure.Argos.Mocks;
 using OlimposHub.Infrastructure.Argos.Scheduler;
+using OlimposHub.Infrastructure.Feedback;
 using OlimposHub.Infrastructure.Security;
 using OlimposHub.Infrastructure.Mongo;
 using OlimposHub.Infrastructure.Notifications;
@@ -71,6 +75,12 @@ public static class DependencyInjection
         services.AddScoped<ArgosMocksService>();
         services.AddScoped<IArgosMocksService>(sp => sp.GetRequiredService<ArgosMocksService>());
         services.AddScoped<IMockRuntimeService>(sp => sp.GetRequiredService<ArgosMocksService>());
+
+        // Área /admin (papel lido do banco) e Sugestões e bugs (usuário + admin na mesma implementação).
+        services.AddScoped<IAdminUserService, AdminUserService>();
+        services.AddScoped<FeedbackService>();
+        services.AddScoped<IFeedbackService>(sp => sp.GetRequiredService<FeedbackService>());
+        services.AddScoped<IAdminFeedbackService>(sp => sp.GetRequiredService<FeedbackService>());
 
         // ===== Segredos (DataProtection) =====
         // Criptografa o cookie de login (Web) e os cabeçalhos do Agendador (Web grava, Worker lê).

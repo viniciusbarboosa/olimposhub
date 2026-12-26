@@ -1,0 +1,355 @@
+@* Botão flutuante "Sugestões e bugs" (canto inferior direito da área logada) + painel com duas abas:
+   "Novo envio" (1 por dia, FeedbackRules) e "Meus envios" (lista compacta → toque abre a leitura completa).
+   Só consulta o banco quando o painel é aberto pela primeira vez. *@
+@inject IFeedbackService Feedback
+@inject ArgosOptions ArgosOptions
+@inject NavigationManager Navigation
+
+<div class="fixed right-4 bottom-4 z-40 flex flex-col items-end gap-3 print:hidden" @onkeydown="OnKeyDown">
+    @if (open)
+    {
+        <section id="feedback-panel" role="dialog" aria-labelledby="feedback-title"
+                 class="flex h-[min(38rem,calc(100dvh-6.5rem))] w-[min(28rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-theme-lg animate-fade-up dark:border-gray-800 dark:bg-gray-900">
+
+            @* ===== Cabeçalho ===== *@
+            <header class="shrink-0 border-b border-gray-200 dark:border-gray-800">
+                <div class="flex items-start justify-between gap-3 px-5 pt-4 pb-3">
+                    @if (selected is not null)
+                    {
+                        <button type="button" @onclick="CloseDetail"
+                                class="-ms-2 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-white">
+                            <svg class="size-4" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M12.7 5 7.5 10.2l5.2 5.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                            Meus envios
+                        </button>
+                        <h2 id="feedback-title" class="sr-only">Detalhes do envio</h2>
+                    }
+                    else
+                    {
+                        <div>
+                            <h2 id="feedback-title" class="text-base font-semibold text-gray-800 dark:text-white/90">Sugestões e bugs</h2>
+                            <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">Só você e a equipe do OlimposHub veem.</p>
+                        </div>
+                    }
+                    <button type="button" @onclick="Close" aria-label="Fechar"
+                            class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-white">
+                        <svg class="size-4" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+                    </button>
+                </div>
+
+                @if (selected is null)
+                {
+                    <div class="flex gap-1 px-3" role="tablist" aria-label="Seções">
+                        @TabButton(Tab.New, "Novo envio", null)
+                        @TabButton(Tab.Mine, "Meus envios", null)
+                    </div>
+                }
+            </header>
+
+            @* ===== Conteúdo (rola aqui dentro) ===== *@
+            <div class="min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin]">
+                @if (quota is null)
+                {
+                    <p class="py-16 text-center text-sm text-gray-400">Carregando…</p>
+                }
+                else if (selected is not null)
+                {
+                    @Detail(selected)
+                }
+                else if (tab == Tab.New)
+                {
+                    @NewTab()
+                }
+                else
+                {
+                    @MineTab()
+                }
+            </div>
+        </section>
+    }
+
+    <button type="button" @onclick="ToggleAsync" aria-expanded="@(open ? "true" : "false")" aria-controls="feedback-panel"
+            class="inline-flex items-center gap-2 rounded-full bg-gray-900 px-4 py-3 text-sm font-medium text-white shadow-theme-lg transition hover:bg-gray-800 focus-visible:ring-3 focus-visible:ring-brand-500/40 focus-visible:outline-hidden dark:bg-white dark:text-gray-900 dark:hover:bg-gray-100">
+        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12Z" />
+            <path d="M8.5 11h7M8.5 14h4" />
+        </svg>
+        <span class="hidden sm:inline">Sugestões e bugs</span>
+        <span class="sr-only sm:hidden">Sugestões e bugs</span>
+    </button>
+</div>
+
+@code {
+    private enum Tab { New, Mine }
+    private const int PageSize = 5;
+
+    [CascadingParameter] private Task<AuthenticationState> AuthenticationState { get; set; } = default!;
+
+    private bool open;
+    private bool loaded;
+    private Guid userId;
+    private Tab tab = Tab.New;
+
+    private FeedbackQuota? quota;
+    private FeedbackKind kind = FeedbackKind.Suggestion;
+    private string? message;
+    private string? error;
+    private bool sending;
+    private bool justSent;
+
+    private List<FeedbackPostDto>? posts;
+    private readonly CursorPager pager = new();
+    private bool loadingList;
+    private FeedbackPostDto? selected;
+
+    /// <summary>Mensagem longa começa recolhida para a resposta da equipe aparecer sem rolar muito.</summary>
+    private bool messageExpanded;
+    private const int CollapseAfterChars = 320;
+    private static bool IsLong(string text) => text.Length > CollapseAfterChars || text.Count(c => c == '\n') > 5;
+
+
+    private async Task ToggleAsync()
+    {
+        open = !open;
+        if (open && !loaded)
+        {
+            loaded = true;
+            userId = (await AuthenticationState).User.GetUserId();
+            quota = await Feedback.GetQuotaAsync(userId);
+            await LoadListAsync();
+            // Já enviou hoje → abre direto na lista, onde está o que interessa (as respostas).
+            if (!quota.CanPostToday) tab = Tab.Mine;
+        }
+    }
+
+    private void Close() => open = false;
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key != "Escape") return;
+        if (selected is not null) selected = null; else open = false;
+    }
+
+    private void SetTab(Tab value)
+    {
+        tab = value;
+        selected = null;
+    }
+
+    private void OpenDetail(FeedbackPostDto post)
+    {
+        selected = post;
+        messageExpanded = false;
+    }
+    private void CloseDetail() => selected = null;
+
+    private async Task SendAsync()
+    {
+        if (sending) return;
+        sending = true;
+        error = null;
+        try
+        {
+            var page = "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
+            var result = await Feedback.CreateAsync(userId, kind, message ?? "", page);
+            quota = await Feedback.GetQuotaAsync(userId); // pode ter enviado em outra aba
+            if (!result.Ok)
+            {
+                error = result.Error;
+                return;
+            }
+
+            message = null;
+            justSent = true;
+            pager.Reset();
+            await LoadListAsync();
+            tab = Tab.Mine;
+        }
+        finally
+        {
+            sending = false;
+        }
+    }
+
+    private async Task MoveAsync(bool back)
+    {
+        if (back) pager.GoPrevious(); else pager.GoNext();
+        await LoadListAsync();
+    }
+
+    private async Task LoadListAsync()
+    {
+        loadingList = true;
+        try
+        {
+            var page = await Feedback.ListMineAsync(userId, pager.Current, PageSize);
+            posts = page.Items.ToList();
+            pager.Loaded(page.NextCursor);
+        }
+        finally
+        {
+            loadingList = false;
+        }
+    }
+
+    // ===== Pedaços da tela =====
+
+    private RenderFragment TabButton(Tab value, string text, int? badge) =>
+        @<button type="button" role="tab" aria-selected="@(tab == value ? "true" : "false")" @onclick="() => SetTab(value)"
+                 class="-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 pb-2.5 text-sm font-medium transition @(tab == value ? "border-brand-500 text-brand-600 dark:text-brand-400" : "border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white/90")">
+            @text
+            @if (badge is { } b)
+            {
+                <span class="rounded-full bg-brand-500 px-1.5 text-[11px] leading-5 font-semibold text-white" title="@b com resposta nesta página">@b</span>
+            }
+        </button>;
+
+    private RenderFragment NewTab() => __builder =>
+    {
+        <div class="px-5 py-4">
+            @if (quota!.CanPostToday)
+            {
+                <form @onsubmit="SendAsync" @onsubmit:preventDefault>
+                    <fieldset class="mb-4">
+                        <legend class="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">O que você quer enviar?</legend>
+                        <div class="grid grid-cols-2 gap-2">
+                            @KindOption(FeedbackKind.Suggestion, "💡 Sugestão", "Ideia ou melhoria")
+                            @KindOption(FeedbackKind.Bug, "🐞 Bug", "Algo não funciona")
+                        </div>
+                    </fieldset>
+
+                    <label for="feedback-message" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                        @(kind == FeedbackKind.Bug ? "O que aconteceu?" : "Conte sua ideia")
+                    </label>
+                    @if (kind == FeedbackKind.Bug)
+                    {
+                        <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">Diga o que você fez, o que esperava e o que apareceu.</p>
+                    }
+                    <textarea id="feedback-message" @bind="message" @bind:event="oninput" rows="6" maxlength="@FeedbackRules.MaxMessageLength"
+                              class="w-full resize-y rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-sm leading-relaxed text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 focus:outline-hidden dark:border-gray-700 dark:text-white/90 dark:placeholder:text-white/30"
+                              placeholder="@(kind == FeedbackKind.Bug ? "Ex.: ao salvar um agendamento aparece erro..." : "Ex.: seria ótimo poder...")"></textarea>
+                    <div class="mt-1 flex justify-between gap-3 text-xs text-gray-400">
+                        <span>1 envio por dia</span>
+                        <span>@(message?.Length ?? 0) / @FeedbackRules.MaxMessageLength</span>
+                    </div>
+
+                    @if (error is not null)
+                    {
+                        <p class="mt-2 text-sm text-red-600 dark:text-red-400" role="alert">⚠ @error</p>
+                    }
+
+                    <button type="submit" disabled="@(sending || (message?.Trim().Length ?? 0) < FeedbackRules.MinMessageLength)"
+                            class="mt-4 w-full rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50">
+                        @(sending ? "Enviando…" : "Enviar")
+                    </button>
+                </form>
+            }
+            else
+            {
+                <div class="py-6 text-center" role="status">
+                    <div class="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-brand-50 text-xl dark:bg-brand-500/10" aria-hidden="true">@(justSent ? "✓" : "⏳")</div>
+                    <p class="font-medium text-gray-800 dark:text-white/90">@(justSent ? "Recebido, obrigado!" : "Você já enviou hoje")</p>
+                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Próximo envio liberado em @FeedbackUi.When(quota.NextAllowedAtUtc, ArgosOptions).</p>
+                    <button type="button" @onclick="() => SetTab(Tab.Mine)" class="mt-4 text-sm font-medium text-brand-500 hover:text-brand-600">Ver meus envios →</button>
+                </div>
+            }
+        </div>
+    };
+
+    private RenderFragment MineTab() => __builder =>
+    {
+        @if (justSent)
+        {
+            <p class="mx-5 mt-4 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-700 dark:bg-brand-500/10 dark:text-brand-300" role="status">✓ Recebido! A resposta da equipe aparece aqui.</p>
+        }
+
+        @if (posts is null)
+        {
+            <p class="py-16 text-center text-sm text-gray-400">Carregando…</p>
+        }
+        else if (posts.Count == 0)
+        {
+            <div class="px-5 py-12 text-center">
+                <p class="text-sm text-gray-500 dark:text-gray-400">Você ainda não enviou nada.</p>
+                <button type="button" @onclick="() => SetTab(Tab.New)" class="mt-3 text-sm font-medium text-brand-500 hover:text-brand-600">Mandar a primeira sugestão →</button>
+            </div>
+        }
+        else
+        {
+            <ul class="divide-y divide-gray-100 dark:divide-gray-800 @(loadingList ? "opacity-60" : "")">
+                @foreach (var p in posts)
+                {
+                    var post = p;
+                    <li>
+                        <button type="button" @onclick="() => OpenDetail(post)"
+                                class="group flex w-full items-start gap-3 px-5 py-3.5 text-left transition hover:bg-gray-50 focus-visible:bg-gray-50 focus-visible:outline-hidden dark:hover:bg-white/3 dark:focus-visible:bg-white/3">
+                            <span class="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full text-sm @FeedbackUi.KindClass(post.Kind)" aria-hidden="true">@(post.Kind == FeedbackKind.Bug ? "🐞" : "💡")</span>
+                            <span class="min-w-0 flex-1">
+                                <span class="mb-1 flex items-center gap-2 text-xs">
+                                    <span class="font-medium text-gray-700 dark:text-gray-300">@(post.Kind == FeedbackKind.Bug ? "Bug" : "Sugestão")</span>
+                                    <span class="text-gray-400">· @FeedbackUi.When(post.CreatedAt, ArgosOptions)</span>
+                                </span>
+                                <span class="line-clamp-2 text-sm break-words text-gray-600 dark:text-gray-400">@post.Message</span>
+                                <span class="mt-1.5 inline-flex rounded-full px-2 py-0.5 text-xs font-medium @FeedbackUi.StatusClass(post.Status)">@FeedbackUi.StatusLabel(post.Status)</span>
+                            </span>
+                            <svg class="mt-2 size-4 shrink-0 text-gray-300 transition group-hover:translate-x-0.5 group-hover:text-gray-500 dark:text-gray-600" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m7.5 5 5.2 5.2-5.2 5.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                        </button>
+                    </li>
+                }
+            </ul>
+            <div class="px-5 pb-4">
+                <PagerNav Pager="pager" Busy="loadingList" Label="Páginas dos seus envios"
+                          OnPrevious="() => MoveAsync(back: true)" OnNext="() => MoveAsync(back: false)" />
+            </div>
+        }
+    };
+
+    /// <summary>Leitura completa de um envio: mensagem e resposta em blocos separados, texto com espaço para respirar.</summary>
+    private RenderFragment Detail(FeedbackPostDto post) => __builder =>
+    {
+        <article class="px-5 py-4">
+            <div class="mb-4 flex flex-wrap items-center gap-2 text-xs">
+                <span class="rounded-full px-2 py-0.5 font-medium @FeedbackUi.KindClass(post.Kind)">@FeedbackUi.KindLabel(post.Kind)</span>
+                <span class="rounded-full px-2 py-0.5 font-medium @FeedbackUi.StatusClass(post.Status)">@FeedbackUi.StatusLabel(post.Status)</span>
+            </div>
+
+            <section aria-labelledby="fb-msg-title">
+                <h3 id="fb-msg-title" class="mb-1 text-xs font-semibold tracking-wide text-gray-400 uppercase">Você escreveu</h3>
+                <p class="mb-2 text-xs text-gray-400">@FeedbackUi.When(post.CreatedAt, ArgosOptions)@(post.Page is not null ? " · em " + post.Page : "")</p>
+                @{ var collapsible = IsLong(post.Message); }
+                <p id="fb-msg-text" class="text-sm leading-relaxed break-words whitespace-pre-line text-gray-700 dark:text-gray-300 @(collapsible && !messageExpanded ? "line-clamp-6" : "")">@post.Message</p>
+                @if (collapsible)
+                {
+                    <button type="button" @onclick="() => messageExpanded = !messageExpanded" aria-expanded="@(messageExpanded ? "true" : "false")" aria-controls="fb-msg-text"
+                            class="mt-1 text-sm font-medium text-brand-500 hover:text-brand-600">
+                        @(messageExpanded ? "Mostrar menos" : "Mostrar tudo")
+                    </button>
+                }
+            </section>
+
+            <section class="mt-6 border-t border-gray-100 pt-5 dark:border-gray-800" aria-labelledby="fb-reply-title">
+                <h3 id="fb-reply-title" class="mb-1 text-xs font-semibold tracking-wide text-gray-400 uppercase">Resposta da equipe</h3>
+                @if (post.Reply is not null)
+                {
+                    @if (post.RepliedAt is { } at)
+                    {
+                        <p class="mb-2 text-xs text-gray-400">@FeedbackUi.When(at, ArgosOptions)</p>
+                    }
+                    <div class="rounded-xl border-l-4 border-brand-500 bg-brand-50/60 p-4 dark:bg-brand-500/10">
+                        <p class="text-sm leading-relaxed break-words whitespace-pre-line text-gray-800 dark:text-gray-200">@post.Reply</p>
+                    </div>
+                }
+                else
+                {
+                    <p class="rounded-xl bg-gray-50 p-4 text-sm text-gray-500 dark:bg-white/5 dark:text-gray-400">⏳ Ainda sem resposta. Assim que a equipe responder, aparece aqui.</p>
+                }
+            </section>
+        </article>
+    };
+
+    private RenderFragment KindOption(FeedbackKind value, string title, string hint) =>
+        @<label class="cursor-pointer rounded-lg border px-3 py-2 transition has-focus-visible:ring-3 has-focus-visible:ring-brand-500/30 @(kind == value ? "border-brand-500 bg-brand-50 dark:bg-brand-500/10" : "border-gray-300 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-white/5")">
+            <input type="radio" name="feedback-kind" class="sr-only" checked="@(kind == value)" @onchange="() => kind = value" />
+            <span class="block text-sm font-medium text-gray-800 dark:text-white/90">@title</span>
+            <span class="block text-xs text-gray-500 dark:text-gray-400">@hint</span>
+        </label>;
+}

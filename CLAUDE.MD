@@ -128,6 +128,11 @@ Respeite estritamente a separação dos 6 projetos existentes em `src/` e **NÃO
 - "Avisar por e-mail quando falhar": flag `NotifyOnFailure` já salva e repassada ao `FailureNotificationService` (tela mostra "Disponível em breve").
 - Telas em `Pages/App/Scheduler/`, componentes em `Components/Argos/Scheduler/`. Deploy: serviço `worker` no `docker-compose.prod.yml` (sem porta/Traefik, `stop_grace_period` 45 s).
 
+## 8.4 Admin e Sugestões e bugs
+- `/admin` (usuários) e `/admin/sugestoes` em `Pages/App/Admin/`, sem link no menu. Páginas herdam `Components/Admin/AdminPageBase` (papel lido do **banco** via `IAdminUserService.IsAdminAsync` a cada abertura; não-admin vê "Página não encontrada") e usam `AdminShell`. Toda escrita do admin confere o papel no banco de novo. Primeiro admin: `UPDATE user_profiles SET role='Admin'`. Ninguém rebaixa a si mesmo.
+- Sugestões: Mongo `feedback_posts` (`Domain/Feedback`), `FeedbackService` implementa `IFeedbackService` (usuário, filtra pelo dono) e `IAdminFeedbackService`. 1 envio por dia = índice único `(userId, day)` com `day` no fuso do Argos (DuplicateKey = já enviou). Caixa `Components/Feedback/FeedbackWidget.razor` no `MainLayout` (carrega só ao abrir).
+- **Paginação por cursor:** `Application/Paging/KeysetCursor` + `CursorPage<T>`; na tela `CursorPager` + `PagerNav`. Use esse padrão em listas novas.
+
 ## 9. Estado Atual (divergências conhecidas das regras acima)
 - Plano Pro / Stripe / tabelas `plans` e `subscriptions` ainda não existem (todos são Free).
 - `user_logins` (multi-provedor) ainda não existe: o login usa `user_profiles.ExternalSubjectId` (id do GitHub).

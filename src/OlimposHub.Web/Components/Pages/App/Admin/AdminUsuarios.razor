@@ -1,0 +1,160 @@
+@page "/admin"
+@inherits AdminPageBase
+@inject ArgosOptions ArgosOptions
+
+<AdminShell IsAdmin="IsAdmin" Title="Usuários" Subtitle="Todos os cadastros do OlimposHub. Promova alguém a admin ou volte para usuário comum.">
+    <PageTitle>Usuários | Admin OlimposHub</PageTitle>
+    @if (stats is not null)
+    {
+        <div class="mb-6 grid gap-4 sm:grid-cols-3">
+            <StatTile Label="Usuários" Value="@Format.Number(stats.Total)" Hint="Total de cadastros" />
+            <StatTile Label="Admins" Value="@Format.Number(stats.Admins)" Hint="Com acesso a esta área" />
+            <StatTile Label="Novos" Value="@Format.Number(stats.NewLast7Days)" Hint="Nos últimos 7 dias" />
+        </div>
+    }
+
+    @if (message is not null)
+    {
+        <p class="mb-4 rounded-lg bg-gray-100 p-3 text-sm text-gray-700 dark:bg-white/5 dark:text-gray-300" role="status">@message</p>
+    }
+
+    <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3">
+        @if (users is null)
+        {
+            <p class="py-12 text-center text-sm text-gray-400">Carregando…</p>
+        }
+        else if (users.Count == 0)
+        {
+            <p class="py-12 text-center text-sm text-gray-500 dark:text-gray-400">Nenhum usuário.</p>
+        }
+        else
+        {
+            <div class="overflow-x-auto">
+                <table class="w-full min-w-[44rem] text-left text-sm">
+                    <thead class="border-b border-gray-200 text-xs text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                        <tr>
+                            <th scope="col" class="px-5 py-3 font-medium">Usuário</th>
+                            <th scope="col" class="px-5 py-3 font-medium">E-mail</th>
+                            <th scope="col" class="px-5 py-3 font-medium">Papel</th>
+                            <th scope="col" class="px-5 py-3 font-medium">Cadastro</th>
+                            <th scope="col" class="px-5 py-3 text-right font-medium">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+                        @foreach (var u in users)
+                        {
+                            var user = u;
+                            var isSelf = user.Id == AdminId;
+                            var target = user.Role == UserRole.Admin ? UserRole.User : UserRole.Admin;
+                            <tr>
+                                <td class="px-5 py-3">
+                                    <div class="flex items-center gap-3">
+                                        <UserAvatar Url="@user.AvatarUrl" Name="@user.DisplayName" SizeClass="size-9" />
+                                        <div class="min-w-0">
+                                            <p class="truncate font-medium text-gray-800 dark:text-white/90">@user.DisplayName@(isSelf ? " (você)" : "")</p>
+                                            <p class="truncate text-xs text-gray-500 dark:text-gray-400">@@@user.GitHubUsername</p>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="max-w-56 truncate px-5 py-3 text-gray-600 dark:text-gray-400" title="@user.Email">@user.Email</td>
+                                <td class="px-5 py-3">
+                                    @if (user.Role == UserRole.Admin)
+                                    {
+                                        <span class="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">🛡️ Admin</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 dark:bg-white/5 dark:text-gray-400">👤 Usuário</span>
+                                    }
+                                </td>
+                                <td class="px-5 py-3 whitespace-nowrap text-gray-600 dark:text-gray-400" title="@ArgosOptions.ToLocal(user.CreatedAt).ToString("dd/MM/yyyy HH:mm")">
+                                    @ArgosOptions.ToLocal(user.CreatedAt).ToString("dd/MM/yyyy")
+                                </td>
+                                <td class="px-5 py-3 text-right whitespace-nowrap">
+                                    @if (isSelf)
+                                    {
+                                        <span class="text-xs text-gray-400" title="Peça para outro admin, se precisar">—</span>
+                                    }
+                                    else if (confirmingId == user.Id)
+                                    {
+                                        <span class="me-2 text-xs text-gray-600 dark:text-gray-400">@(target == UserRole.Admin ? "Dar acesso de admin?" : "Tirar o acesso de admin?")</span>
+                                        <button type="button" disabled="@busy" @onclick="() => SetRoleAsync(user, target)"
+                                                class="rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-600 disabled:opacity-50">Confirmar</button>
+                                        <button type="button" disabled="@busy" @onclick="() => confirmingId = null"
+                                                class="ms-1 rounded-lg px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5">Cancelar</button>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" @onclick="() => confirmingId = user.Id"
+                                                class="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5">
+                                            @(target == UserRole.Admin ? "Tornar admin" : "Tornar usuário")
+                                        </button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
+    @if (users is { Count: > 0 })
+    {
+        <PagerNav Pager="pager" Busy="busy" Label="Páginas de usuários"
+                  OnPrevious="() => MoveAsync(back: true)" OnNext="() => MoveAsync(back: false)" />
+    }
+</AdminShell>
+
+@code {
+    private const int PageSize = 20;
+
+    private AdminUserStats? stats;
+    private List<AdminUserDto>? users;
+    private readonly CursorPager pager = new();
+    private Guid? confirmingId;
+    private string? message;
+    private bool busy;
+
+    protected override async Task LoadAsync()
+    {
+        stats = await AdminUsers.GetStatsAsync();
+        await LoadPageAsync();
+    }
+
+    private async Task LoadPageAsync()
+    {
+        busy = true;
+        try
+        {
+            var page = await AdminUsers.ListAsync(pager.Current, PageSize);
+            users = page.Items.ToList();
+            pager.Loaded(page.NextCursor);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task MoveAsync(bool back)
+    {
+        confirmingId = null;
+        if (back) pager.GoPrevious(); else pager.GoNext();
+        await LoadPageAsync();
+    }
+
+    private async Task SetRoleAsync(AdminUserDto user, UserRole role)
+    {
+        busy = true;
+        var result = await AdminUsers.SetRoleAsync(AdminId, user.Id, role);
+        confirmingId = null;
+        message = result.Ok
+            ? (role == UserRole.Admin
+                ? $"✓ @{user.GitHubUsername} agora é admin e já pode abrir /admin."
+                : $"✓ @{user.GitHubUsername} voltou a ser usuário comum.")
+            : "⚠ " + result.Error;
+        stats = await AdminUsers.GetStatsAsync();
+        await LoadPageAsync(); // mesma página (mesmo cursor)
+    }
+}
